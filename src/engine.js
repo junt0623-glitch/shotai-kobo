@@ -18,7 +18,7 @@
   const PARAM_SPEC = [
     { key: 'weightDelta', label: '太さの微調整', min: -30, max: 40, step: 1, unit: '（1/1000em）', note: '5段階それぞれに同じ量を足します。細くしすぎた場合は線が消えないよう自動で制限します。' },
     { key: 'vStroke', label: '縦画の太さ', min: -15, max: 30, step: 1, unit: '（片側・1/1000em）', note: '縦の線を左右に太く（負の値で細く）します。横の線の太さは変わりません。+10で線幅は約20太くなります。' },
-    { key: 'hStroke', label: '横画の太さ', min: -12, max: 30, step: 1, unit: '（片側・1/1000em）', note: '横の線を上下に太く（負の値で細く）します。明朝体を太くするとゴシック体に近づきます。' },
+    { key: 'hStroke', label: '横画の太さ', min: -12, max: 30, step: 1, unit: '（片側・1/1000em）', note: '横の線を上下に太く（負の値で細く）します。' },
     { key: 'round', label: '角の丸み', min: 0, max: 40, step: 1, unit: '（半径）', note: '線の幅より大きくはできないため、細いウェイトでは自動で小さくなります。' },
     { key: 'width', label: '字幅（長体・平体）', min: 80, max: 120, step: 1, unit: '%', note: '100未満で長体、100超で平体。全角の送り幅は変えません。' },
     { key: 'faceScale', label: '字面の大きさ（漢字・記号）', min: 85, max: 105, step: 1, unit: '%' },
@@ -40,6 +40,26 @@
     { key: 'b', ja: '太', en: 'Bold', wc: 700, srcWc: 700 },
     { key: 'h', ja: '極太', en: 'Black', wc: 900, srcWc: 900 }
   ];
+  // ゴシック体（源ノ角ゴシック／Noto Sans JP）の5段階。極細は元が Thin（100）、書き出しは明朝と同じく 250
+  const WEIGHTS_GOTHIC = [
+    { key: 'xl', ja: '極細', en: 'Thin', wc: 250, srcWc: 100 },
+    { key: 'l', ja: '細', en: 'Light', wc: 300, srcWc: 300 },
+    { key: 'r', ja: '標準', en: 'Regular', wc: 400, srcWc: 400 },
+    { key: 'b', ja: '太', en: 'Bold', wc: 700, srcWc: 700 },
+    { key: 'h', ja: '極太', en: 'Black', wc: 900, srcWc: 900 }
+  ];
+  // 元書体の種類（明朝・ゴシック）ごとの設定
+  const BASES = {
+    mincho: { key: 'mincho', ja: '明朝', srcName: '源ノ明朝／Noto Serif JP', weights: WEIGHTS, defJa: '工房明朝', defEn: 'Kobo Mincho' },
+    gothic: { key: 'gothic', ja: 'ゴシック', srcName: '源ノ角ゴシック／Noto Sans JP', weights: WEIGHTS_GOTHIC, defJa: '工房ゴシック', defEn: 'Kobo Gothic' }
+  };
+  // 書体名から元書体の種類を判定する（分からなければ null）
+  function baseOfFamily(fam) {
+    const s = String(fam || '');
+    if (/serif|mincho|明朝/i.test(s)) return 'mincho';
+    if (/sans|gothic|ゴシック/i.test(s)) return 'gothic';
+    return null;
+  }
 
   function normParams(p) {
     const o = Object.assign({}, DEFAULT_PARAMS);
@@ -925,7 +945,7 @@
     return new Blob(parts.concat(central, [end]), { type: 'application/zip' });
   }
 
-  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
+  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, WEIGHTS_GOTHIC, BASES, baseOfFamily, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
     buildFont, coverage, readCmapCodepoints, makeZip, isKanaCp, STROKE_SAMPLE, measureStrokes };
   root.ShotaiEngine = api;
   if (typeof module !== 'undefined') module.exports = api;

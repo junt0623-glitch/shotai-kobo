@@ -190,3 +190,138 @@ test('bt12 明朝とゴシックを混ぜて選ぶと止まり、選び直すと
   await expect(page.locator('#nameJa')).toHaveValue('工房ゴシック');
   await expect(page.locator('#srcMsg')).toContainText('ゴシックに切り替えました');
 });
+
+// ---------- このPCのフォント（Chrome の queryLocalFonts をテスト用の見本に置き換える） ----------
+const STYLES_SERIF = ['ExtraLight', 'Light', 'Regular', 'Bold', 'Black'];
+const STYLES_SANS = ['Thin', 'Light', 'Regular', 'Bold', 'Black'];
+function serifFaces() { return STYLES_SERIF.map((st, i) => ({ family: 'Noto Serif JP', fullName: 'Noto Serif JP ' + st, postscriptName: 'NotoSerifJP-' + st, style: st, buffer: fs.readFileSync(FONTS[i]) })); }
+function sansFaces() { return STYLES_SANS.map((st, i) => ({ family: 'Noto Sans JP', fullName: 'Noto Sans JP ' + st, postscriptName: 'NotoSansJP-' + st, style: st, buffer: fs.readFileSync(FONTS_GOTHIC[i]) })); }
+// 同じ長さの文字列に置き換える（ASCIIとUTF-16BEの両方）
+function patch(buf, pairs) {
+  let b = Buffer.from(buf);
+  for (const [a, c] of pairs) {
+    if (a.length !== c.length) throw new Error('長さが違う');
+    for (const enc of ['latin1', 'utf16be']) {
+      const fa = enc === 'latin1' ? Buffer.from(a, 'latin1') : Buffer.from(a, 'utf16le').swap16();
+      const fc = enc === 'latin1' ? Buffer.from(c, 'latin1') : Buffer.from(c, 'utf16le').swap16();
+      let i = 0; while ((i = b.indexOf(fa, i)) >= 0) { fc.copy(b, i); i += fa.length; }
+    }
+  }
+  return b;
+}
+const NOT_OFL = [['Open Font License', 'Private License!!'], ['sil.org/OFL', 'sil.org/XYZ'], ['openfontlicense', 'privatelicense!']];
+// .ttc（複数の書体をまとめたファイル）をテストの中で組み立てる
+function makeTTC(files) {
+  const bufs = files.map(f => fs.readFileSync(f));
+  let off = 12 + 4 * bufs.length; const offs = [];
+  for (const b of bufs) { offs.push(off); off += (b.length + 3) & ~3; }
+  const out = Buffer.alloc(off);
+  out.write('ttcf', 0, 'latin1'); out.writeUInt32BE(0x00010000, 4); out.writeUInt32BE(bufs.length, 8);
+  bufs.forEach((b, i) => {
+    out.writeUInt32BE(offs[i], 12 + 4 * i); b.copy(out, offs[i]);
+    const n = b.readUInt16BE(4);
+    for (let t = 0; t < n; t++) { const p = offs[i] + 12 + t * 16 + 8; out.writeUInt32BE(out.readUInt32BE(p) + offs[i], p); }
+  });
+  return out;
+}
+async function fakeLocalFonts(page, list) {
+  const bufs = list.map(x => x.buffer);
+  await page.route('http://local-fonts.test/**', route => {
+    const i = Number(route.request().url().split('/').pop());
+    route.fulfill({ status: 200, body: bufs[i], headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' } });
+  });
+  const meta = list.map(({ family, fullName, postscriptName, style }) => ({ family, fullName, postscriptName, style }));
+  await page.addInitScript(meta => {
+    window.queryLocalFonts = async () => meta.map((m, i) => Object.assign({}, m, { blob: async () => (await fetch('http://local-fonts.test/' + i)).blob() }));
+  }, meta);
+}
+function localRow(page, family) { return page.locator('#localTable tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp('^' + family + '$') }) }); }
+
+test('bt13 PCのフォント一覧に Noto Serif JP・Noto Sans JP が「使えます」と出て、選ぶと5段階に割り当てられ書き出せる', async ({ page }) => {
+  test.setTimeout(900000);
+  await fakeLocalFonts(page, serifFaces().concat(sansFaces()));
+  await page.goto(PAGE);
+  await page.click('#localBtn');
+  await expect(page.locator('#localMsg')).toContainText('2書体（10ファイル）', { timeout: 120000 });
+  await expect(localRow(page, 'Noto Serif JP')).toContainText('使えます');
+  await expect(localRow(page, 'Noto Sans JP')).toContainText('使えます');
+  await localRow(page, 'Noto Serif JP').locator('button').click();
+  await expect(page.locator('#slotTable .ok')).toHaveCount(5, { timeout: 120000 });
+  expect(await page.locator('#slotTable tbody tr td:nth-child(3)').allInnerTexts()).toEqual(['200', '300', '400', '700', '900']);
+  await expect(page.locator('#baseInfo')).toContainText('明朝');
+  await page.click('nav button[data-tab=cmp]');
+  await page.setInputFiles('#loadCases', CASES);
+  await page.click('[data-ap="0"]');
+  await page.click('nav button[data-tab=out]');
+  await page.click('#buildBtn');
+  await expect(page.locator('#progMsg')).toHaveText(/^完了/, { timeout: 880000 });
+  const rows = page.locator('#resTable tbody tr');
+  await expect(rows).toHaveCount(5);
+  for (let i = 0; i < 5; i++) {
+    const t = await rows.nth(i).innerText();
+    expect(t).toContain('6,879／6,879'); expect(t).toContain('95／95'); expect(t).toContain('114／114'); expect(t).toContain('OK');
+  }
+});
+
+test('bt14 ライセンスがOFLでないフォントは「使えません」と出て選べず、ファイルで選んでも止まる', async ({ page }) => {
+  const fake = patch(fs.readFileSync(FONTS[2]), NOT_OFL);
+  await fakeLocalFonts(page, [{ family: 'Fake Mincho', fullName: 'Fake Mincho Regular', postscriptName: 'NotoSerifJP-Regular', style: 'Regular', buffer: fake }].concat(sansFaces()));
+  await page.goto(PAGE);
+  await page.click('#localBtn');
+  await expect(page.locator('#localMsg')).toContainText('使えるのは 1書体', { timeout: 120000 });
+  await expect(localRow(page, 'Fake Mincho')).toContainText('使えません');
+  await expect(localRow(page, 'Fake Mincho').locator('button')).toBeDisabled();
+  await page.setInputFiles('#srcFiles', { name: 'fake.otf', mimeType: 'font/otf', buffer: fake });
+  await expect(page.locator('#srcMsg')).toContainText('SIL Open Font License と確かめられない');
+  await expect(page.locator('#slotTable .ok')).toHaveCount(0);
+});
+
+test('bt15 PCのフォントを一覧にできないブラウザでは案内が出る', async ({ page }) => {
+  await page.addInitScript(() => { delete Window.prototype.queryLocalFonts; delete window.queryLocalFonts; });
+  await page.goto(PAGE);
+  await expect(page.locator('#localMsg')).toContainText('このブラウザでは、PCのフォントを一覧にできません');
+  await expect(page.locator('#localBtn')).toBeHidden();
+});
+
+test('bt16 その他の書体（太さ1つ）は標準だけ作られ、名前は「工房書体」、元の書体名は名前に使えない', async ({ page }) => {
+  test.setTimeout(600000);
+  const kiri = patch(fs.readFileSync(FONTS_GOTHIC[2]), [['Noto Sans JP', 'Kiri Kaku JP']]);
+  await fakeLocalFonts(page, [{ family: 'Kiri Kaku JP', fullName: 'Kiri Kaku JP Regular', postscriptName: 'NotoSansJP-Regular', style: 'Regular', buffer: kiri }]);
+  await page.goto(PAGE);
+  await page.click('#localBtn');
+  await expect(localRow(page, 'Kiri Kaku JP')).toContainText('使えます', { timeout: 120000 });
+  await localRow(page, 'Kiri Kaku JP').locator('button').click();
+  await expect(page.locator('#slotTable .ok')).toHaveCount(1, { timeout: 120000 });
+  await expect(page.locator('#baseInfo')).toContainText('その他（Kiri Kaku JP');
+  await expect(page.locator('#nameJa')).toHaveValue('工房書体');
+  await expect(page.locator('#nameEn')).toHaveValue('Kobo Shotai');
+  await page.click('nav button[data-tab=cmp]');
+  await page.setInputFiles('#loadCases', CASES);
+  await page.click('[data-ap="0"]');
+  await page.click('nav button[data-tab=out]');
+  expect(await page.locator('[data-ow]').evaluateAll(a => a.filter(x => !x.disabled).map(x => x.dataset.ow))).toEqual(['r']);
+  await page.click('#buildBtn');
+  await expect(page.locator('#progMsg')).toHaveText(/^完了/, { timeout: 580000 });
+  const t = await page.locator('#resTable tbody tr').first().innerText();
+  expect(t).toContain('6,879／6,879'); expect(t).toContain('OK');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#zipBtn')]);
+  const buf = fs.readFileSync(await dl.path());
+  expect(buf.toString('latin1')).toContain('KoboShotai-Regular.ttf');
+  expect(buf.toString('utf8')).toContain('Kiri Kaku JP（SIL Open Font License 1.1）をもとにした改変版');
+  await page.fill('#nameEn', 'Kiri Kaku');
+  await expect(page.locator('#nameMsg')).toContainText('元書体の名前「Kiri Kaku」は使えません');
+});
+
+test('bt17 .ttc（複数の書体をまとめたファイル）から1つずつ取り出して割り当てる', async ({ page }) => {
+  const ttc = makeTTC([FONTS_GOTHIC[2], FONTS_GOTHIC[3]]);
+  await fakeLocalFonts(page, [
+    { family: 'Noto Sans JP', fullName: 'Noto Sans JP Regular', postscriptName: 'NotoSansJP-Regular', style: 'Regular', buffer: ttc },
+    { family: 'Noto Sans JP', fullName: 'Noto Sans JP Bold', postscriptName: 'NotoSansJP-Bold', style: 'Bold', buffer: ttc }
+  ]);
+  await page.goto(PAGE);
+  await page.click('#localBtn');
+  await expect(localRow(page, 'Noto Sans JP')).toContainText('使えます', { timeout: 120000 });
+  await localRow(page, 'Noto Sans JP').locator('button').click();
+  await expect(page.locator('#slotTable .ok')).toHaveCount(2, { timeout: 120000 });
+  expect(await page.locator('#slotTable tbody tr td:nth-child(3)').allInnerTexts()).toEqual(['—', '—', '400', '700', '—']);
+});

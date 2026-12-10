@@ -48,17 +48,108 @@
     { key: 'b', ja: '太', en: 'Bold', wc: 700, srcWc: 700 },
     { key: 'h', ja: '極太', en: 'Black', wc: 900, srcWc: 900 }
   ];
-  // 元書体の種類（明朝・ゴシック）ごとの設定
+  // その他の書体（PCのフォントなど、SIL Open Font License のもの）の5段階。ファイルの太さの値に近い段階へ割り当てる
+  const WEIGHTS_OTHER = [
+    { key: 'xl', ja: '極細', en: 'ExtraLight', wc: 250, srcWc: 200 },
+    { key: 'l', ja: '細', en: 'Light', wc: 300, srcWc: 300 },
+    { key: 'r', ja: '標準', en: 'Regular', wc: 400, srcWc: 400 },
+    { key: 'b', ja: '太', en: 'Bold', wc: 700, srcWc: 700 },
+    { key: 'h', ja: '極太', en: 'Black', wc: 900, srcWc: 900 }
+  ];
+  // 元書体の種類（明朝・ゴシック・その他）ごとの設定。その他の srcName は読み込んだ書体名を使う
   const BASES = {
     mincho: { key: 'mincho', ja: '明朝', srcName: '源ノ明朝／Noto Serif JP', weights: WEIGHTS, defJa: '工房明朝', defEn: 'Kobo Mincho' },
-    gothic: { key: 'gothic', ja: 'ゴシック', srcName: '源ノ角ゴシック／Noto Sans JP', weights: WEIGHTS_GOTHIC, defJa: '工房ゴシック', defEn: 'Kobo Gothic' }
+    gothic: { key: 'gothic', ja: 'ゴシック', srcName: '源ノ角ゴシック／Noto Sans JP', weights: WEIGHTS_GOTHIC, defJa: '工房ゴシック', defEn: 'Kobo Gothic' },
+    other: { key: 'other', ja: 'その他', srcName: '', weights: WEIGHTS_OTHER, defJa: '工房書体', defEn: 'Kobo Shotai' }
   };
-  // 書体名から元書体の種類を判定する（分からなければ null）
+  // 書体名から元書体の種類を判定する（源ノ明朝・源ノ角ゴシックの日本語版でなければ 'other'）
   function baseOfFamily(fam) {
     const s = String(fam || '');
-    if (/serif|mincho|明朝/i.test(s)) return 'mincho';
-    if (/sans|gothic|ゴシック/i.test(s)) return 'gothic';
-    return null;
+    if (/Noto Serif (CJK )?JP|Source Han Serif|源ノ明朝/i.test(s)) return 'mincho';
+    if (/Noto Sans (CJK )?JP|Source Han Sans|源ノ角ゴシック/i.test(s)) return 'gothic';
+    return 'other';
+  }
+  // 書体名の末尾の太さの語を外す（「Foo Light」→「Foo」）
+  function stripWeightWord(fam) {
+    return String(fam || '').replace(/[\s_-]+(Thin|Hairline|ExtraLight|Extra Light|UltraLight|Ultra Light|Light|Regular|Normal|Book|Medium|SemiBold|Semi Bold|DemiBold|Demi Bold|Bold|ExtraBold|Extra Bold|UltraBold|Heavy|Black|W[0-9])$/i, '').trim();
+  }
+  // ライセンス欄（name ID 13・14）が SIL Open Font License か
+  function isOFL(names) {
+    const t = [names[13], names[14]].filter(Boolean).join(' ');
+    return /open font license|openfontlicense\.org|sil\.org\/ofl/i.test(t);
+  }
+  // 著作権表記・ライセンス欄に書かれた「Reserved Font Name」（改変版に使えない名前）
+  function reservedNames(names) {
+    const t = [names[0], names[13]].filter(Boolean).join(' '), out = [];
+    const re = /Reserved Font Names?\s*[:：]?\s*["“'‘]([^"”'’]+)["”'’]/gi; let m;
+    while ((m = re.exec(t))) for (const x of m[1].split(/,|\band\b/)) { const v = x.trim(); if (v) out.push(v); }
+    return out;
+  }
+  const tagAt = (dv, o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+  // フォント1つ（sfntOff から始まる表の一覧）の name 表から ID 0・1・6・13・14・16 を取り出す
+  function readNames(dv, sfntOff) {
+    const n = dv.getUint16(sfntOff + 4); const got = {};
+    for (let i = 0; i < n; i++) {
+      const o = sfntOff + 12 + i * 16;
+      if (tagAt(dv, o) !== 'name') continue;
+      const t = dv.getUint32(o + 8), cnt = dv.getUint16(t + 2), so = t + dv.getUint16(t + 4);
+      for (let j = 0; j < cnt; j++) {
+        const r = t + 6 + j * 12;
+        const pid = dv.getUint16(r), lid = dv.getUint16(r + 4), id = dv.getUint16(r + 6), len = dv.getUint16(r + 8), off = dv.getUint16(r + 10);
+        if ([0, 1, 6, 13, 14, 16].indexOf(id) < 0 || got[id]) continue;
+        let str = '';
+        if (pid === 3 && lid === 0x409) { for (let k = 0; k + 1 < len; k += 2) str += String.fromCharCode(dv.getUint16(so + off + k)); }
+        else if (pid === 1 && lid === 0) { for (let k = 0; k < len; k++) str += String.fromCharCode(dv.getUint8(so + off + k)); }
+        else continue;
+        got[id] = str;
+      }
+    }
+    return got;
+  }
+  // フォントファイルの概要（太さの値・可変か・書体名・ライセンス・日本語用か）
+  function sfntInfo(buf) {
+    const dv = new DataView(buf);
+    if (tagAt(dv, 0) === 'ttcf') throw new Error('複数の書体をまとめたファイル（.ttc）です');
+    const n = dv.getUint16(4); let wc = 0, fvar = false, ja = false;
+    for (let i = 0; i < n; i++) {
+      const o = 12 + i * 16; const tag = tagAt(dv, o);
+      if (tag === 'OS/2') {
+        const t = dv.getUint32(o + 8); wc = dv.getUint16(t + 4);
+        if (dv.getUint16(t) >= 1 && dv.getUint32(o + 12) >= 82) ja = !!(dv.getUint32(t + 78) & (1 << 17));
+      }
+      if (tag === 'fvar') fvar = true;
+    }
+    const names = readNames(dv, 0);
+    const family = names[16] || stripWeightWord(names[1] || '');
+    return { wc, fvar, ja, names, family, base: baseOfFamily(family), ofl: isOFL(names), reserved: reservedNames(names) };
+  }
+  // .ttc（複数の書体をまとめたファイル）から、PostScript名が一致する1つを取り出して単独のフォントにする。.ttc でなければそのまま返す
+  function sfntFromCollection(buf, psName) {
+    const dv = new DataView(buf);
+    if (tagAt(dv, 0) !== 'ttcf') return buf;
+    const cnt = dv.getUint32(8); let pick = -1;
+    for (let i = 0; i < cnt; i++) {
+      const off = dv.getUint32(12 + i * 4);
+      if (!psName || readNames(dv, off)[6] === psName) { pick = off; break; }
+    }
+    if (pick < 0) throw new Error('まとめたファイルの中に「' + psName + '」が見つかりません');
+    const n = dv.getUint16(pick + 4), head = 12 + n * 16; const recs = [];
+    let total = head;
+    for (let i = 0; i < n; i++) {
+      const o = pick + 12 + i * 16;
+      recs.push({ o, off: dv.getUint32(o + 8), len: dv.getUint32(o + 12) });
+      total += (dv.getUint32(o + 12) + 3) & ~3;
+    }
+    const out = new Uint8Array(total), odv = new DataView(out.buffer), src = new Uint8Array(buf);
+    out.set(src.subarray(pick, pick + 12), 0);
+    let pos = head;
+    recs.forEach((r, i) => {
+      out.set(src.subarray(r.o, r.o + 16), 12 + i * 16);
+      odv.setUint32(12 + i * 16 + 8, pos);
+      out.set(src.subarray(r.off, r.off + r.len), pos);
+      pos += (r.len + 3) & ~3;
+    });
+    return out.buffer;
   }
 
   function normParams(p) {
@@ -945,7 +1036,7 @@
     return new Blob(parts.concat(central, [end]), { type: 'application/zip' });
   }
 
-  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, WEIGHTS_GOTHIC, BASES, baseOfFamily, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
+  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, WEIGHTS_GOTHIC, WEIGHTS_OTHER, BASES, baseOfFamily, stripWeightWord, isOFL, reservedNames, sfntInfo, sfntFromCollection, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
     buildFont, coverage, readCmapCodepoints, makeZip, isKanaCp, STROKE_SAMPLE, measureStrokes };
   root.ShotaiEngine = api;
   if (typeof module !== 'undefined') module.exports = api;

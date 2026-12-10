@@ -1,6 +1,6 @@
 # 書体工房（shotai-kobo）
 
-源ノ明朝（Noto Serif JP）または源ノ角ゴシック（Noto Sans JP）をもとにオリジナルの書体を作り、Wordなどで使えるTrueTypeフォント（.ttf）として書き出す、ブラウザ用の単一HTMLツール。
+源ノ明朝（Noto Serif JP）・源ノ角ゴシック（Noto Sans JP）、またはPCに入っているフォント（SIL Open Font License のもの）をもとにオリジナルの書体を作り、Wordなどで使えるTrueTypeフォント（.ttf）として書き出す、ブラウザ用の単一HTMLツール。
 
 ## 進め方の約束（必ず守る）
 - まとまった作業は、すぐに始めない。まず「作るもの・触るファイル／手順／完了を確かめる方法（5つ以内）」を示し、承認を待つ。質問への回答や短い文案は、そのまま答えてよい。
@@ -26,7 +26,7 @@
 - `src/jisdata.js` … JIS X 0208（6,879字）とCP932側の別符号の表。
 - `src/build.py` … 組み立て。`npm install` のあと `python3 src/build.py` で `index.html` を作り直す。
 - `src/OFL.txt`・`src/boost.txt` … 同梱するライセンス文（元書体のOFL、ClipperのBoostライセンス）。
-- `tests/bt-shotai.spec.js` … btテスト（12件。bt01〜09は明朝、bt10〜12はゴシック）。`tests/get-fonts.sh` で元書体（明朝5・ゴシック5）を `tests/fonts/` に取得してから実行。
+- `tests/bt-shotai.spec.js` … btテスト（17件。bt01〜09は明朝、bt10〜12はゴシック、bt13〜17はPCのフォント〈Chromeの一覧機能をテスト用の見本に置き換えて確認〉）。`tests/get-fonts.sh` で元書体（明朝5・ゴシック5）を `tests/fonts/` に取得してから実行。
 - `measure/` … 参考画像・参考フォントから調整値を割り出す道具（Claude用。ツールには入れない）。`measure/README.md` を参照。
 - `.github/workflows/bt-tests.yml` … 手動実行（workflow_dispatch）のテスト。
 
@@ -36,7 +36,10 @@
 
 ## 仕様の決定事項
 - 元書体：明朝は源ノ明朝／Noto Serif JP の静的OTF（Serif/SubsetOTF/JP）、ゴシックは源ノ角ゴシック／Noto Sans JP の静的OTF（Sans/SubsetOTF/JP）。利用者がツールに読み込む方式（HTMLには埋め込まない）。端末のIndexedDBに保存可。
-- 明朝かゴシックかは、読み込んだファイルの書体名から自動で判定する。混ぜて選ぶと読み込まずに知らせる。別の種類を読み込むと切り替わり、それまでの元書体は外す。
+- 明朝かゴシックかは、読み込んだファイルの書体名から自動で判定する（Noto Serif JP／Noto Sans JP〈Source Han・CJK版を含む〉以外は「その他」）。別々の書体を混ぜて選ぶと読み込まずに知らせる。別の書体を読み込むと切り替わり、それまでの元書体は外す。
+- PCのフォント：①元書体の「このPCのフォントを一覧にする」で、Chrome の Local Font Access（queryLocalFonts）を使い、書体ごとに一覧にする（対象はパソコンの Chrome。機能が無いブラウザでは案内文を出す）。
+- 使えるのは、ライセンス欄（name ID 13・14）に SIL Open Font License と書かれたフォントだけ（利用者の決定：案A）。それ以外は一覧に出しても選べない。ファイル選択で読み込んだ場合も同じ。.ttc は PostScript名で1つずつ取り出す。
+- その他の書体：PCにある太さだけを、太さの値に近い段階へ割り当てる（無い段階は作らない）。名前の初期値は「工房書体」（英字「Kobo Shotai」）。元の書体名と Reserved Font Name は名前に使えない。ZIPの説明書きは元の書体名で書く。
 - 5段階（明朝）：極細＝ExtraLight（usWeightClass 250）、細＝Light（300）、標準＝Regular（400）、太＝Bold（700）、極太＝Black（900）。各段階は別の書体名（例「工房明朝 極細」）、標準は「工房明朝」（英字「Kobo Mincho」）。
 - 5段階（ゴシック）：極細＝Thin（元は100、書き出しは usWeightClass 250）、細＝Light（300）、標準＝Regular（400）、太＝Bold（700）、極太＝Black（900）。標準は「工房ゴシック」（英字「Kobo Gothic」）、ほかは「工房ゴシック 極細」など。
 - 収録：JIS第1・第2水準 6,879字（CP932側の符号も両方）、ASCII 95字、追加114字（¥、半角カナ63字、丸数字①〜㊿）。元書体にない「≒」は「＝」に点2つを加えて合成。縦書き用字形（vert/vrt2）あり。
@@ -49,4 +52,5 @@
 - Wordでの表示：**成功**（利用者が確認）。Word for the web と職場PCのWordの両方で、5つの書体名が一覧に出て、埋め込みも使われた。確認したのは明朝（確認用docx）。ゴシックでのWord確認は未確認。
 - LibreOfficeでは埋め込みフォントが使われなかった（原因は未解明）。**後回し**（利用者の決定）。
 - iPhone・iPadのSafariでの実機動作は未確認。**後回し**（利用者の決定）。
+- PCのフォント一覧：Windows の Chrome での実機動作（許可の画面、一覧の内容、.ttc のときに Chrome が渡すデータの形）は未確認。クラウドの自動テストでは Chrome の一覧が0件になるため、テスト用の見本で確かめている。職場の管理設定で止められている可能性も未確認。
 - 写真・スキャンからの測定では字幅が3%ほどずれることがある（劣化させた画像での試し）。**後回し**（利用者の決定）。

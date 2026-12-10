@@ -52,6 +52,7 @@ canvas.pv{width:100%;background:#fff;border:1px solid var(--line);border-radius:
 .progress{height:10px;background:#e7e4dc;border-radius:5px;overflow:hidden}
 .progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
 .inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#localTable td.lic{font-size:12px;color:var(--sub);max-width:320px;word-break:break-all}
 .inline label{font-size:14px}
 code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
 .testline{font-size:30px;line-height:1.5;padding:6px 0;border-bottom:1px dashed var(--line);word-break:break-all}
@@ -67,7 +68,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <body>
 <header>
 <h1>書体工房</h1>
-<p>明朝体（源ノ明朝／Noto Serif JP）またはゴシック体（源ノ角ゴシック／Noto Sans JP）をもとに、オリジナルの書体をつくってWordなどで使えるフォントに書き出します。インターネット接続は不要です。</p>
+<p>明朝体（源ノ明朝／Noto Serif JP）、ゴシック体（源ノ角ゴシック／Noto Sans JP）、またはPCに入っているフォント（SIL Open Font License のもの）をもとに、オリジナルの書体をつくってWordなどで使えるフォントに書き出します。インターネット接続は不要です。</p>
 <nav role="tablist">
 <button role="tab" data-tab="src" aria-selected="true">① 元書体</button>
 <button role="tab" data-tab="adj" aria-selected="false">② 調整</button>
@@ -98,9 +99,24 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <div id="srcMsg" class="muted" style="margin-top:6px"></div>
 </div>
 <div class="card">
+<h2>このPCのフォントから選ぶ</h2>
+<p class="muted">パソコンに入っているフォント（自分で入れたフリーフォントを含む）を一覧にして、元書体に選べます。パソコンの Chrome で使えます。ボタンを押すと、ブラウザが「フォントへのアクセス」の許可を求めるので「許可」を押してください。</p>
+<p class="muted">使えるのは、フォントのライセンス欄に「SIL Open Font License」と書かれたものだけです。Windowsに入っているフォント（游明朝・MS明朝・メイリオなど）や、改変を認めていないフリーフォントは、一覧に出ても選べません。PCに入っていない太さの段階は作りません。</p>
+<div class="inline">
+<button class="btn" id="localBtn">このPCのフォントを一覧にする</button>
+</div>
+<div id="localMsg" class="muted" style="margin-top:6px"></div>
+<div id="localFilters" class="inline hidden" style="margin-top:6px">
+<label><input type="checkbox" id="localJaOnly" checked> 日本語のフォントだけ表示</label>
+<input type="text" id="localFilter" placeholder="名前で絞り込む">
+<span id="localCount" class="muted"></span>
+</div>
+<table id="localTable"><thead><tr><th>書体名</th><th>PCにある太さ</th><th>日本語</th><th>ライセンス</th><th>状態</th><th></th></tr></thead><tbody></tbody></table>
+</div>
+<div class="card">
 <h2>太さの割り当て</h2>
 <table id="slotTable"><thead><tr><th>段階</th><th>使うファイル</th><th>元の太さの値</th><th>横画の太さ</th><th>状態</th></tr></thead><tbody></tbody></table>
-<p class="muted">割り当ては、ファイルに書かれた太さの値（明朝は 200＝ExtraLight、ゴシックは 100＝Thin が極細。どちらも 300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。書き出すフォントの極細の太さの値は、どちらも 250 です。違う場合は選び直してください。</p>
+<p class="muted">割り当ては、ファイルに書かれた太さの値（明朝は 200＝ExtraLight、ゴシックは 100＝Thin が極細。どちらも 300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。PCのフォント（その他）は、ファイルに書かれた太さの値に近い段階へ割り当てます。書き出すフォントの極細の太さの値は、どれも 250 です。違う場合は選び直してください。</p>
 </div>
 <div class="card">
 <h2>元書体の権利表記</h2>
@@ -207,7 +223,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <div class="card">
 <h2>作り方の流れ</h2>
 <ol>
-<li>① 元書体：Noto Serif JP（明朝）または Noto Sans JP（ゴシック）の5つのファイルを読み込みます（端末に保存しておけば次回は不要です）。</li>
+<li>① 元書体：Noto Serif JP（明朝）または Noto Sans JP（ゴシック）の5つのファイルを読み込みます。パソコンの Chrome なら、PCに入っているフォント（SIL Open Font License のもの）からも選べます（端末に保存しておけば次回は不要です）。</li>
 <li>「〇〇風」にしたいときは、Claudeに「〇〇風で案を出して」と頼みます。Claudeが設計書（.json）を2〜3案作り、見本の画像と一緒に渡します。</li>
 <li>③ 案の比較：設計書を読み込んで並べ、気に入った案の「この案で作成」を押します（承認）。</li>
 <li>② 調整：承認した案をスライダーで直すこともできます。直すと承認が外れるので、決まったらもう一度「この設定で作成（承認）」を押します。</li>
@@ -253,7 +269,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 </div>
 <div class="card">
 <h2>ライセンス</h2>
-<p>元書体の源ノ明朝／Noto Serif JP と源ノ角ゴシック／Noto Sans JP は、どちらも SIL Open Font License 1.1（OFL）で公開されています。このツールで作ったフォントはOFLの「改変版」にあたり、同じOFLのもとで使い・配ることができます。フォント単体を売ることはできません。また名前に元書体の名前（Noto、Source）や著作権者の名前（Adobe、Google）は使えないようにしています。ZIPにライセンス文を同梱しています。</p>
+<p>元書体の源ノ明朝／Noto Serif JP と源ノ角ゴシック／Noto Sans JP は、どちらも SIL Open Font License 1.1（OFL）で公開されています。PCのフォントから選べるのも、ライセンス欄に OFL と書かれたものだけです。このツールで作ったフォントはOFLの「改変版」にあたり、同じOFLのもとで使い・配ることができます。フォント単体を売ることはできません。また名前に元書体の名前（Noto、Source、PCのフォントの書体名、ファイルに書かれた Reserved Font Name）や著作権者の名前（Adobe、Google）は使えないようにしています。ZIPにライセンス文を同梱しています。</p>
 <details><summary>このツールに組み込んでいるプログラムのライセンス</summary>
 <p class="muted">opentype.js（MIT License, Copyright (c) 2020 Frederik De Bleser）、Clipper（Boost Software License 1.0, Copyright Angus Johnson 2010-2017）。それぞれの全文はこのHTMLファイル内のコメントにあります。</p>
 </details>

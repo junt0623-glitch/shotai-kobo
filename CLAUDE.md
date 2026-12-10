@@ -1,6 +1,6 @@
 # 書体工房（shotai-kobo）
 
-源ノ明朝（Noto Serif JP）をもとにオリジナルの書体を作り、Wordなどで使えるTrueTypeフォント（.ttf）として書き出す、ブラウザ用の単一HTMLツール。
+源ノ明朝（Noto Serif JP）または源ノ角ゴシック（Noto Sans JP）をもとにオリジナルの書体を作り、Wordなどで使えるTrueTypeフォント（.ttf）として書き出す、ブラウザ用の単一HTMLツール。
 
 ## 進め方の約束（必ず守る）
 - まとまった作業は、すぐに始めない。まず「作るもの・触るファイル／手順／完了を確かめる方法（5つ以内）」を示し、承認を待つ。質問への回答や短い文案は、そのまま答えてよい。
@@ -26,7 +26,7 @@
 - `src/jisdata.js` … JIS X 0208（6,879字）とCP932側の別符号の表。
 - `src/build.py` … 組み立て。`npm install` のあと `python3 src/build.py` で `index.html` を作り直す。
 - `src/OFL.txt`・`src/boost.txt` … 同梱するライセンス文（元書体のOFL、ClipperのBoostライセンス）。
-- `tests/bt-shotai.spec.js` … btテスト（9件）。`tests/get-fonts.sh` で元書体を `tests/fonts/` に取得してから実行。
+- `tests/bt-shotai.spec.js` … btテスト（12件。bt01〜09は明朝、bt10〜12はゴシック）。`tests/get-fonts.sh` で元書体（明朝5・ゴシック5）を `tests/fonts/` に取得してから実行。
 - `measure/` … 参考画像・参考フォントから調整値を割り出す道具（Claude用。ツールには入れない）。`measure/README.md` を参照。
 - `.github/workflows/bt-tests.yml` … 手動実行（workflow_dispatch）のテスト。
 
@@ -35,8 +35,10 @@
 - GitHub Actions：Actions タブ →「bt-tests」→「Run workflow」（Chrome と WebKit〈iPad相当〉）。
 
 ## 仕様の決定事項
-- 元書体：明朝は源ノ明朝／Noto Serif JP の静的OTF（Serif/SubsetOTF/JP）。利用者がツールに読み込む方式（HTMLには埋め込まない）。端末のIndexedDBに保存可。
-- 5段階：極細＝ExtraLight（usWeightClass 250）、細＝Light（300）、標準＝Regular（400）、太＝Bold（700）、極太＝Black（900）。各段階は別の書体名（例「工房明朝 極細」）、標準は「工房明朝」。
+- 元書体：明朝は源ノ明朝／Noto Serif JP の静的OTF（Serif/SubsetOTF/JP）、ゴシックは源ノ角ゴシック／Noto Sans JP の静的OTF（Sans/SubsetOTF/JP）。利用者がツールに読み込む方式（HTMLには埋め込まない）。端末のIndexedDBに保存可。
+- 明朝かゴシックかは、読み込んだファイルの書体名から自動で判定する。混ぜて選ぶと読み込まずに知らせる。別の種類を読み込むと切り替わり、それまでの元書体は外す。
+- 5段階（明朝）：極細＝ExtraLight（usWeightClass 250）、細＝Light（300）、標準＝Regular（400）、太＝Bold（700）、極太＝Black（900）。各段階は別の書体名（例「工房明朝 極細」）、標準は「工房明朝」（英字「Kobo Mincho」）。
+- 5段階（ゴシック）：極細＝Thin（元は100、書き出しは usWeightClass 250）、細＝Light（300）、標準＝Regular（400）、太＝Bold（700）、極太＝Black（900）。標準は「工房ゴシック」（英字「Kobo Gothic」）、ほかは「工房ゴシック 極細」など。
 - 収録：JIS第1・第2水準 6,879字（CP932側の符号も両方）、ASCII 95字、追加114字（¥、半角カナ63字、丸数字①〜㊿）。元書体にない「≒」は「＝」に点2つを加えて合成。縦書き用字形（vert/vrt2）あり。
 - 調整項目：太さの微調整、縦画の太さ、横画の太さ、角の丸み、字幅、字面の大きさ、かなの大きさ、英数字の大きさ、傾き、装飾（中抜き・白線入り）、にじみ、かすれ、乱数の種。
 - 「〇〇風」：Claudeが設計書（JSON）を2〜3案作り、見本画像と一緒に示す。利用者が③案の比較で「この案で作成」を押して承認するまで書き出せない。承認後に調整を変えると承認が外れる。参考の画像・フォントは測るだけで、輪郭は写さない。
@@ -44,7 +46,7 @@
 - 1文字ずつ手で直す編集画面は後回し。
 
 ## 未完了・保留
-- ゴシック体ベース：源ノ角ゴシック（Noto Sans JP）、極細＝Thin・細＝Light・標準＝Regular・太＝Bold・極太＝Black を提案済み。**利用者の承認待ち**。
-- Wordでの表示：Word for the web と職場PCのWordで、利用者が確認する予定（結果は未確認）。確認用のフォント埋め込みdocxは別途お渡し済み。LibreOfficeでは埋め込みフォントが使われなかった（原因は未解明）。
-- iPhone・iPadのSafariでの実機動作は未確認。
-- 写真・スキャンからの測定では字幅が3%ほどずれることがある（劣化させた画像での試し）。
+- Wordでの表示：**成功**（利用者が確認）。Word for the web と職場PCのWordの両方で、5つの書体名が一覧に出て、埋め込みも使われた。確認したのは明朝（確認用docx）。ゴシックでのWord確認は未確認。
+- LibreOfficeでは埋め込みフォントが使われなかった（原因は未解明。調べるかどうかは未決定）。
+- iPhone・iPadのSafariでの実機動作は未確認。**後回し**（利用者の決定）。
+- 写真・スキャンからの測定では字幅が3%ほどずれることがある（劣化させた画像での試し）。**後回し**（利用者の決定）。

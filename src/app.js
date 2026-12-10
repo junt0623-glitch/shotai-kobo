@@ -1,12 +1,13 @@
 (function () {
   'use strict';
   const E = window.ShotaiEngine;
-  const W = E.WEIGHTS;
+  let W = E.WEIGHTS;          // いまの元書体の種類（明朝・ゴシック）の5段階。setBase で切り替える
   const $ = (id) => document.getElementById(id);
   const charset = E.buildCharset(window.SHOTAI_JIS);
   const charsetSet = new Set(charset.all);
 
   const state = {
+    base: 'mincho',            // 元書体の種類（E.BASES のキー）
     files: [],                 // {name, buf, wc, fvar, src}
     slot: { xl: null, l: null, r: null, b: null, h: null },
     params: E.normParams({}),
@@ -42,23 +43,60 @@
 
   // ---------- 元書体 ----------
   function rawInfo(buf) {
-    const dv = new DataView(buf); const n = dv.getUint16(4); let wc = 0, fvar = false;
+    const dv = new DataView(buf); const n = dv.getUint16(4); let wc = 0, fvar = false, family = '';
     for (let i = 0; i < n; i++) {
       const o = 12 + i * 16; const tag = String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
       if (tag === 'OS/2') wc = dv.getUint16(dv.getUint32(o + 8) + 4);
       if (tag === 'fvar') fvar = true;
+      if (tag === 'name') family = nameFamily(dv, dv.getUint32(o + 8));
     }
-    return { wc, fvar };
+    return { wc, fvar, family, base: E.baseOfFamily(family) };
   }
+  // name表から英語の書体名（ID 16、なければ ID 1）を取り出す
+  function nameFamily(dv, t) {
+    const cnt = dv.getUint16(t + 2), so = t + dv.getUint16(t + 4); const got = {};
+    for (let i = 0; i < cnt; i++) {
+      const r = t + 6 + i * 12;
+      const pid = dv.getUint16(r), lid = dv.getUint16(r + 4), id = dv.getUint16(r + 6), len = dv.getUint16(r + 8), off = dv.getUint16(r + 10);
+      if ((id !== 1 && id !== 16) || got[id]) continue;
+      let str = '';
+      if (pid === 3 && lid === 0x409) { for (let k = 0; k + 1 < len; k += 2) str += String.fromCharCode(dv.getUint16(so + off + k)); }
+      else if (pid === 1 && lid === 0) { for (let k = 0; k < len; k++) str += String.fromCharCode(dv.getUint8(so + off + k)); }
+      else continue;
+      got[id] = str;
+    }
+    return got[16] || got[1] || '';
+  }
+  // 元書体の種類を切り替える（読み込み済みの元書体と書き出し結果は捨てる）
+  function setBase(b) {
+    if (!E.BASES[b]) return;
+    const prev = E.BASES[state.base], nb = E.BASES[b];
+    if (b !== state.base) {
+      state.files = []; for (const k in state.slot) state.slot[k] = null;
+      state.results = {}; $('zipBtn').disabled = true;
+      if ($('nameJa').value.trim() === prev.defJa) $('nameJa').value = nb.defJa;
+      if ($('nameEn').value.trim() === prev.defEn) $('nameEn').value = nb.defEn;
+    }
+    state.base = b; W = nb.weights;
+    $('baseInfo').textContent = '元書体の種類：' + nb.ja + '（' + nb.srcName + '）';
+    $('nameHint').textContent = '標準は「' + nb.defJa + '」、ほかは「' + nb.defJa + ' 極細」「' + nb.defJa + ' 細」「' + nb.defJa + ' 太」「' + nb.defJa + ' 極太」のように、別々の書体として一覧に出ます。';
+    checkNames();
+  }
+  // 読み込むファイルの種類をそろえる。混ざっていれば null、どれも判定できなければいまの種類
+  function batchBase(infos) {
+    const kinds = new Set(infos.filter(x => x && x.base).map(x => x.base));
+    if (kinds.size > 1) return null;
+    return kinds.size ? [...kinds][0] : state.base;
+  }
+  const MIXED_MSG = '明朝（Noto Serif JP）とゴシック（Noto Sans JP）のファイルが混ざっています。どちらか一方の5つだけを選んでください。';
   function getSrc(key) {
     const fi = state.slot[key]; if (fi === null) return null;
     const f = state.files[fi];
     if (!f.src) f.src = E.loadSource(f.buf, f.name);
     return f.src;
   }
-  function addFile(name, buf) {
-    let info;
-    try { info = rawInfo(buf); } catch (e) { return name + '：フォントとして読めませんでした'; }
+  function addFile(name, buf, info) {
+    if (!info) return name + '：フォントとして読めませんでした';
     const ex = state.files.findIndex(f => f.name === name);
     const rec = { name, buf, wc: info.wc, fvar: info.fvar, src: null };
     let idx;
@@ -74,10 +112,23 @@
   }
   async function handleFiles(fileList) {
     const msgs = [];
+    const items = [];
     for (const file of fileList) {
       const buf = await file.arrayBuffer();
-      const m = addFile(file.name, buf); if (m) msgs.push(m);
-      if ($('keepSrc').checked) await idbPut(file.name, buf).catch(() => msgs.push('この端末への保存はできませんでした（ブラウザの設定によります）'));
+      let info = null; try { info = rawInfo(buf); } catch (e) { }
+      items.push({ name: file.name, buf, info });
+    }
+    const nb = batchBase(items.map(x => x.info));
+    if (nb === null) { $('srcMsg').innerHTML = '<span class="ng">' + esc(MIXED_MSG) + '何も読み込んでいません。</span>'; return; }
+    if (nb !== state.base) {
+      const had = state.files.length > 0;
+      setBase(nb);
+      if (had) msgs.push('元書体の種類を' + E.BASES[nb].ja + 'に切り替えました（それまでの元書体は外しました）');
+      if ($('keepSrc').checked) await idbClear().catch(() => { });
+    }
+    for (const it of items) {
+      const m = addFile(it.name, it.buf, it.info); if (m) msgs.push(m);
+      if (it.info && $('keepSrc').checked) await idbPut(it.name, it.buf).catch(() => msgs.push('この端末への保存はできませんでした（ブラウザの設定によります）'));
     }
     $('srcMsg').textContent = (fileList.length + '件を読み込みました。') + (msgs.length ? ' ' + msgs.join(' ／ ') : '');
     afterSourcesChanged();
@@ -533,7 +584,7 @@
       '作成日：' + new Date().toLocaleString('ja-JP'), '設計書：' + ap.name + (ap.note ? '（' + ap.note + '）' : ''), '調整：' + summary(ap.params || {}), '',
       '■ ファイル', ...rs.map(r => '・' + r.r.fileName + '　' + r.w.ja + '（太さの値 ' + r.w.wc + '）　JIS ' + r.cov.jis + '/' + r.cov.jisTotal + '、英数字・記号 ' + r.cov.ascii + '/' + r.cov.asciiTotal + '、追加分 ' + r.cov.extra + '/' + r.cov.extraTotal), '',
       '■ Windowsへの入れ方', '.ttf ファイルを右クリック →「インストール」。Wordを開き直すと一覧に出ます。', '',
-      '■ ライセンス', 'このフォントは、源ノ明朝／Noto Serif JP（SIL Open Font License 1.1）をもとにした改変版です。', '同梱の OFL.txt の条件のもとで使用・配布できます。フォント単体の販売はできません。',
+      '■ ライセンス', 'このフォントは、' + E.BASES[state.base].srcName + '（SIL Open Font License 1.1）をもとにした改変版です。', '同梱の OFL.txt の条件のもとで使用・配布できます。フォント単体の販売はできません。',
       '元書体の著作権表記：' + (rs[0].r && getSrc(rs[0].w.key) ? getSrc(rs[0].w.key).copyright : ''), ''
     ];
     const files = rs.map(r => ({ name: r.r.fileName, data: r.r.ttf }));
@@ -544,10 +595,14 @@
   });
 
   // ---------- 起動 ----------
-  buildParamsUI(); renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); checkNames(); renderCases();
+  buildParamsUI(); setBase(state.base); renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); checkNames(); renderCases();
   idbAll().then(list => {
     if (!list.length) return;
-    for (const it of list) addFile(it.name, it.buf);
+    const items = list.map(it => { let info = null; try { info = rawInfo(it.buf); } catch (e) { } return Object.assign({ info }, it); });
+    const nb = batchBase(items.map(x => x.info));
+    if (nb === null) { $('srcMsg').innerHTML = '<span class="ng">この端末に保存してある元書体で、' + esc(MIXED_MSG) + '「保存した元書体を消す」を押してから読み込み直してください。</span>'; return; }
+    setBase(nb);
+    for (const it of items) addFile(it.name, it.buf, it.info);
     $('srcMsg').textContent = 'この端末に保存してあった元書体を ' + list.length + ' 件読み込みました。';
     afterSourcesChanged();
   }).catch(() => { });

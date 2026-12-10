@@ -67,7 +67,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <body>
 <header>
 <h1>書体工房</h1>
-<p>明朝体（源ノ明朝／Noto Serif JP）をもとに、オリジナルの書体をつくってWordなどで使えるフォントに書き出します。インターネット接続は不要です。</p>
+<p>明朝体（源ノ明朝／Noto Serif JP）またはゴシック体（源ノ角ゴシック／Noto Sans JP）をもとに、オリジナルの書体をつくってWordなどで使えるフォントに書き出します。インターネット接続は不要です。</p>
 <nav role="tablist">
 <button role="tab" data-tab="src" aria-selected="true">① 元書体</button>
 <button role="tab" data-tab="adj" aria-selected="false">② 調整</button>
@@ -83,23 +83,24 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <section class="tab on" id="tab-src">
 <div class="card">
 <h2>元書体を読み込む</h2>
-<p class="muted">源ノ明朝の日本語版「Noto Serif JP」の、太さごとに分かれたファイル（静的フォント）を5つ読み込みます。ファイルは次の場所にあります（ブラウザだけで入手できます）。</p>
+<p class="muted">明朝なら源ノ明朝の日本語版「Noto Serif JP」、ゴシックなら源ノ角ゴシックの日本語版「Noto Sans JP」の、太さごとに分かれたファイル（静的フォント）を5つ読み込みます。ファイルは次の場所にあります（ブラウザだけで入手できます）。</p>
 <ol class="muted">
-<li>ブラウザで <span class="mono">https://github.com/notofonts/noto-cjk/tree/main/Serif/SubsetOTF/JP</span> を開く</li>
-<li><span class="mono">NotoSerifJP-ExtraLight.otf</span>・<span class="mono">-Light.otf</span>・<span class="mono">-Regular.otf</span>・<span class="mono">-Bold.otf</span>・<span class="mono">-Black.otf</span> を順に開き、右上の「Download raw file」（下向き矢印）でダウンロード</li>
-<li>下のボタンから5つまとめて選ぶ（太さは自動で割り当てます）</li>
+<li>ブラウザで、明朝は <span class="mono">https://github.com/notofonts/noto-cjk/tree/main/Serif/SubsetOTF/JP</span>、ゴシックは <span class="mono">https://github.com/notofonts/noto-cjk/tree/main/Sans/SubsetOTF/JP</span> を開く</li>
+<li>明朝は <span class="mono">NotoSerifJP-ExtraLight.otf</span>・<span class="mono">-Light.otf</span>・<span class="mono">-Regular.otf</span>・<span class="mono">-Bold.otf</span>・<span class="mono">-Black.otf</span>、ゴシックは <span class="mono">NotoSansJP-Thin.otf</span>・<span class="mono">-Light.otf</span>・<span class="mono">-Regular.otf</span>・<span class="mono">-Bold.otf</span>・<span class="mono">-Black.otf</span> を順に開き、右上の「Download raw file」（下向き矢印）でダウンロード</li>
+<li>下のボタンから5つまとめて選ぶ（明朝かゴシックか、太さは自動で判定します。明朝とゴシックを混ぜて選ぶことはできません）</li>
 </ol>
 <div class="inline">
 <label class="btn" style="display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:9px 14px;cursor:pointer">元書体ファイルを選ぶ<input id="srcFiles" type="file" accept=".otf,.ttf,font/otf,font/ttf" multiple style="display:none"></label>
 <label><input type="checkbox" id="keepSrc" checked> この端末に保存する（次回から読み込み不要）</label>
 <button class="btn sec" id="clearSrc">保存した元書体を消す</button>
 </div>
+<div id="baseInfo" style="margin-top:6px"></div>
 <div id="srcMsg" class="muted" style="margin-top:6px"></div>
 </div>
 <div class="card">
 <h2>太さの割り当て</h2>
 <table id="slotTable"><thead><tr><th>段階</th><th>使うファイル</th><th>元の太さの値</th><th>横画の太さ</th><th>状態</th></tr></thead><tbody></tbody></table>
-<p class="muted">割り当ては、ファイルに書かれた太さの値（200＝ExtraLight、300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。違う場合は選び直してください。</p>
+<p class="muted">割り当ては、ファイルに書かれた太さの値（明朝は 200＝ExtraLight、ゴシックは 100＝Thin が極細。どちらも 300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。書き出すフォントの極細の太さの値は、どちらも 250 です。違う場合は選び直してください。</p>
 </div>
 <div class="card">
 <h2>元書体の権利表記</h2>
@@ -176,7 +177,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <div class="param"><label for="designer">作った人（任意）</label><input type="text" id="designer" value=""></div>
 </div>
 <div id="nameMsg" class="muted"></div>
-<p class="muted">標準は「工房明朝」、ほかは「工房明朝 極細」「工房明朝 細」「工房明朝 太」「工房明朝 極太」のように、別々の書体として一覧に出ます。</p>
+<p class="muted" id="nameHint">標準は「工房明朝」、ほかは「工房明朝 極細」「工房明朝 細」「工房明朝 太」「工房明朝 極太」のように、別々の書体として一覧に出ます。</p>
 </div>
 <div class="card">
 <h2>作る</h2>
@@ -206,7 +207,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <div class="card">
 <h2>作り方の流れ</h2>
 <ol>
-<li>① 元書体：Noto Serif JP の5つのファイルを読み込みます（端末に保存しておけば次回は不要です）。</li>
+<li>① 元書体：Noto Serif JP（明朝）または Noto Sans JP（ゴシック）の5つのファイルを読み込みます（端末に保存しておけば次回は不要です）。</li>
 <li>「〇〇風」にしたいときは、Claudeに「〇〇風で案を出して」と頼みます。Claudeが設計書（.json）を2〜3案作り、見本の画像と一緒に渡します。</li>
 <li>③ 案の比較：設計書を読み込んで並べ、気に入った案の「この案で作成」を押します（承認）。</li>
 <li>② 調整：承認した案をスライダーで直すこともできます。直すと承認が外れるので、決まったらもう一度「この設定で作成（承認）」を押します。</li>
@@ -226,7 +227,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <h3>職場のパソコンのWord（デスクトップ版）で確かめる</h3>
 <ol>
 <li>④書き出しでZIPをダウンロードし、右クリック→「すべて展開」。中の .ttf を右クリック→「インストール」（5つとも）。インストールできない場合は、下の「インストールせずに確かめる」へ。</li>
-<li>Wordを開き直し、フォント名の欄に「工房明朝」と入力。「工房明朝 極細」「工房明朝 細」「工房明朝」「工房明朝 太」「工房明朝 極太」の5つが出ることを確かめる。</li>
+<li>Wordを開き直し、フォント名の欄に「工房明朝」と入力。「工房明朝 極細」「工房明朝 細」「工房明朝」「工房明朝 太」「工房明朝 極太」の5つが出ることを確かめる（ゴシックなら「工房ゴシック」で同じように確かめる）。</li>
 <li>「愛知県陶磁美術館　青磁と白磁「中国陶磁」、約〜千年。」を5つの太さで表示し、細い順に太くなることを確かめる。</li>
 <li>「¥100　ｱｲｳｴｵ ｶﾞｷﾞ　①⑳㉑㊿」を入力し、四角（□）や別の書体にならないことを確かめる。</li>
 <li>「レイアウト」→「文字列の方向」→「縦書き」にして、「、」「。」「「」」「ー」「〜」が縦書きの形になることを確かめる。</li>
@@ -252,7 +253,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 </div>
 <div class="card">
 <h2>ライセンス</h2>
-<p>元書体の源ノ明朝／Noto Serif JP は SIL Open Font License 1.1（OFL）で公開されています。このツールで作ったフォントはOFLの「改変版」にあたり、同じOFLのもとで使い・配ることができます。フォント単体を売ることはできません。また名前に元書体の名前（Noto、Source）や著作権者の名前（Adobe、Google）は使えないようにしています。ZIPにライセンス文を同梱しています。</p>
+<p>元書体の源ノ明朝／Noto Serif JP と源ノ角ゴシック／Noto Sans JP は、どちらも SIL Open Font License 1.1（OFL）で公開されています。このツールで作ったフォントはOFLの「改変版」にあたり、同じOFLのもとで使い・配ることができます。フォント単体を売ることはできません。また名前に元書体の名前（Noto、Source）や著作権者の名前（Adobe、Google）は使えないようにしています。ZIPにライセンス文を同梱しています。</p>
 <details><summary>このツールに組み込んでいるプログラムのライセンス</summary>
 <p class="muted">opentype.js（MIT License, Copyright (c) 2020 Frederik De Bleser）、Clipper（Boost Software License 1.0, Copyright Angus Johnson 2010-2017）。それぞれの全文はこのHTMLファイル内のコメントにあります。</p>
 </details>
@@ -8083,6 +8084,26 @@ DEALINGS IN THE SOFTWARE.
     { key: 'b', ja: '太', en: 'Bold', wc: 700, srcWc: 700 },
     { key: 'h', ja: '極太', en: 'Black', wc: 900, srcWc: 900 }
   ];
+  // ゴシック体（源ノ角ゴシック／Noto Sans JP）の5段階。極細は元が Thin（100）、書き出しは明朝と同じく 250
+  const WEIGHTS_GOTHIC = [
+    { key: 'xl', ja: '極細', en: 'Thin', wc: 250, srcWc: 100 },
+    { key: 'l', ja: '細', en: 'Light', wc: 300, srcWc: 300 },
+    { key: 'r', ja: '標準', en: 'Regular', wc: 400, srcWc: 400 },
+    { key: 'b', ja: '太', en: 'Bold', wc: 700, srcWc: 700 },
+    { key: 'h', ja: '極太', en: 'Black', wc: 900, srcWc: 900 }
+  ];
+  // 元書体の種類（明朝・ゴシック）ごとの設定
+  const BASES = {
+    mincho: { key: 'mincho', ja: '明朝', srcName: '源ノ明朝／Noto Serif JP', weights: WEIGHTS, defJa: '工房明朝', defEn: 'Kobo Mincho' },
+    gothic: { key: 'gothic', ja: 'ゴシック', srcName: '源ノ角ゴシック／Noto Sans JP', weights: WEIGHTS_GOTHIC, defJa: '工房ゴシック', defEn: 'Kobo Gothic' }
+  };
+  // 書体名から元書体の種類を判定する（分からなければ null）
+  function baseOfFamily(fam) {
+    const s = String(fam || '');
+    if (/serif|mincho|明朝/i.test(s)) return 'mincho';
+    if (/sans|gothic|ゴシック/i.test(s)) return 'gothic';
+    return null;
+  }
 
   function normParams(p) {
     const o = Object.assign({}, DEFAULT_PARAMS);
@@ -8968,7 +8989,7 @@ DEALINGS IN THE SOFTWARE.
     return new Blob(parts.concat(central, [end]), { type: 'application/zip' });
   }
 
-  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
+  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, WEIGHTS_GOTHIC, BASES, baseOfFamily, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
     buildFont, coverage, readCmapCodepoints, makeZip, isKanaCp, STROKE_SAMPLE, measureStrokes };
   root.ShotaiEngine = api;
   if (typeof module !== 'undefined') module.exports = api;
@@ -8979,12 +9000,13 @@ DEALINGS IN THE SOFTWARE.
 (function () {
   'use strict';
   const E = window.ShotaiEngine;
-  const W = E.WEIGHTS;
+  let W = E.WEIGHTS;          // いまの元書体の種類（明朝・ゴシック）の5段階。setBase で切り替える
   const $ = (id) => document.getElementById(id);
   const charset = E.buildCharset(window.SHOTAI_JIS);
   const charsetSet = new Set(charset.all);
 
   const state = {
+    base: 'mincho',            // 元書体の種類（E.BASES のキー）
     files: [],                 // {name, buf, wc, fvar, src}
     slot: { xl: null, l: null, r: null, b: null, h: null },
     params: E.normParams({}),
@@ -9020,23 +9042,60 @@ DEALINGS IN THE SOFTWARE.
 
   // ---------- 元書体 ----------
   function rawInfo(buf) {
-    const dv = new DataView(buf); const n = dv.getUint16(4); let wc = 0, fvar = false;
+    const dv = new DataView(buf); const n = dv.getUint16(4); let wc = 0, fvar = false, family = '';
     for (let i = 0; i < n; i++) {
       const o = 12 + i * 16; const tag = String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
       if (tag === 'OS/2') wc = dv.getUint16(dv.getUint32(o + 8) + 4);
       if (tag === 'fvar') fvar = true;
+      if (tag === 'name') family = nameFamily(dv, dv.getUint32(o + 8));
     }
-    return { wc, fvar };
+    return { wc, fvar, family, base: E.baseOfFamily(family) };
   }
+  // name表から英語の書体名（ID 16、なければ ID 1）を取り出す
+  function nameFamily(dv, t) {
+    const cnt = dv.getUint16(t + 2), so = t + dv.getUint16(t + 4); const got = {};
+    for (let i = 0; i < cnt; i++) {
+      const r = t + 6 + i * 12;
+      const pid = dv.getUint16(r), lid = dv.getUint16(r + 4), id = dv.getUint16(r + 6), len = dv.getUint16(r + 8), off = dv.getUint16(r + 10);
+      if ((id !== 1 && id !== 16) || got[id]) continue;
+      let str = '';
+      if (pid === 3 && lid === 0x409) { for (let k = 0; k + 1 < len; k += 2) str += String.fromCharCode(dv.getUint16(so + off + k)); }
+      else if (pid === 1 && lid === 0) { for (let k = 0; k < len; k++) str += String.fromCharCode(dv.getUint8(so + off + k)); }
+      else continue;
+      got[id] = str;
+    }
+    return got[16] || got[1] || '';
+  }
+  // 元書体の種類を切り替える（読み込み済みの元書体と書き出し結果は捨てる）
+  function setBase(b) {
+    if (!E.BASES[b]) return;
+    const prev = E.BASES[state.base], nb = E.BASES[b];
+    if (b !== state.base) {
+      state.files = []; for (const k in state.slot) state.slot[k] = null;
+      state.results = {}; $('zipBtn').disabled = true;
+      if ($('nameJa').value.trim() === prev.defJa) $('nameJa').value = nb.defJa;
+      if ($('nameEn').value.trim() === prev.defEn) $('nameEn').value = nb.defEn;
+    }
+    state.base = b; W = nb.weights;
+    $('baseInfo').textContent = '元書体の種類：' + nb.ja + '（' + nb.srcName + '）';
+    $('nameHint').textContent = '標準は「' + nb.defJa + '」、ほかは「' + nb.defJa + ' 極細」「' + nb.defJa + ' 細」「' + nb.defJa + ' 太」「' + nb.defJa + ' 極太」のように、別々の書体として一覧に出ます。';
+    checkNames();
+  }
+  // 読み込むファイルの種類をそろえる。混ざっていれば null、どれも判定できなければいまの種類
+  function batchBase(infos) {
+    const kinds = new Set(infos.filter(x => x && x.base).map(x => x.base));
+    if (kinds.size > 1) return null;
+    return kinds.size ? [...kinds][0] : state.base;
+  }
+  const MIXED_MSG = '明朝（Noto Serif JP）とゴシック（Noto Sans JP）のファイルが混ざっています。どちらか一方の5つだけを選んでください。';
   function getSrc(key) {
     const fi = state.slot[key]; if (fi === null) return null;
     const f = state.files[fi];
     if (!f.src) f.src = E.loadSource(f.buf, f.name);
     return f.src;
   }
-  function addFile(name, buf) {
-    let info;
-    try { info = rawInfo(buf); } catch (e) { return name + '：フォントとして読めませんでした'; }
+  function addFile(name, buf, info) {
+    if (!info) return name + '：フォントとして読めませんでした';
     const ex = state.files.findIndex(f => f.name === name);
     const rec = { name, buf, wc: info.wc, fvar: info.fvar, src: null };
     let idx;
@@ -9052,10 +9111,23 @@ DEALINGS IN THE SOFTWARE.
   }
   async function handleFiles(fileList) {
     const msgs = [];
+    const items = [];
     for (const file of fileList) {
       const buf = await file.arrayBuffer();
-      const m = addFile(file.name, buf); if (m) msgs.push(m);
-      if ($('keepSrc').checked) await idbPut(file.name, buf).catch(() => msgs.push('この端末への保存はできませんでした（ブラウザの設定によります）'));
+      let info = null; try { info = rawInfo(buf); } catch (e) { }
+      items.push({ name: file.name, buf, info });
+    }
+    const nb = batchBase(items.map(x => x.info));
+    if (nb === null) { $('srcMsg').innerHTML = '<span class="ng">' + esc(MIXED_MSG) + '何も読み込んでいません。</span>'; return; }
+    if (nb !== state.base) {
+      const had = state.files.length > 0;
+      setBase(nb);
+      if (had) msgs.push('元書体の種類を' + E.BASES[nb].ja + 'に切り替えました（それまでの元書体は外しました）');
+      if ($('keepSrc').checked) await idbClear().catch(() => { });
+    }
+    for (const it of items) {
+      const m = addFile(it.name, it.buf, it.info); if (m) msgs.push(m);
+      if (it.info && $('keepSrc').checked) await idbPut(it.name, it.buf).catch(() => msgs.push('この端末への保存はできませんでした（ブラウザの設定によります）'));
     }
     $('srcMsg').textContent = (fileList.length + '件を読み込みました。') + (msgs.length ? ' ' + msgs.join(' ／ ') : '');
     afterSourcesChanged();
@@ -9511,7 +9583,7 @@ DEALINGS IN THE SOFTWARE.
       '作成日：' + new Date().toLocaleString('ja-JP'), '設計書：' + ap.name + (ap.note ? '（' + ap.note + '）' : ''), '調整：' + summary(ap.params || {}), '',
       '■ ファイル', ...rs.map(r => '・' + r.r.fileName + '　' + r.w.ja + '（太さの値 ' + r.w.wc + '）　JIS ' + r.cov.jis + '/' + r.cov.jisTotal + '、英数字・記号 ' + r.cov.ascii + '/' + r.cov.asciiTotal + '、追加分 ' + r.cov.extra + '/' + r.cov.extraTotal), '',
       '■ Windowsへの入れ方', '.ttf ファイルを右クリック →「インストール」。Wordを開き直すと一覧に出ます。', '',
-      '■ ライセンス', 'このフォントは、源ノ明朝／Noto Serif JP（SIL Open Font License 1.1）をもとにした改変版です。', '同梱の OFL.txt の条件のもとで使用・配布できます。フォント単体の販売はできません。',
+      '■ ライセンス', 'このフォントは、' + E.BASES[state.base].srcName + '（SIL Open Font License 1.1）をもとにした改変版です。', '同梱の OFL.txt の条件のもとで使用・配布できます。フォント単体の販売はできません。',
       '元書体の著作権表記：' + (rs[0].r && getSrc(rs[0].w.key) ? getSrc(rs[0].w.key).copyright : ''), ''
     ];
     const files = rs.map(r => ({ name: r.r.fileName, data: r.r.ttf }));
@@ -9522,10 +9594,14 @@ DEALINGS IN THE SOFTWARE.
   });
 
   // ---------- 起動 ----------
-  buildParamsUI(); renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); checkNames(); renderCases();
+  buildParamsUI(); setBase(state.base); renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); checkNames(); renderCases();
   idbAll().then(list => {
     if (!list.length) return;
-    for (const it of list) addFile(it.name, it.buf);
+    const items = list.map(it => { let info = null; try { info = rawInfo(it.buf); } catch (e) { } return Object.assign({ info }, it); });
+    const nb = batchBase(items.map(x => x.info));
+    if (nb === null) { $('srcMsg').innerHTML = '<span class="ng">この端末に保存してある元書体で、' + esc(MIXED_MSG) + '「保存した元書体を消す」を押してから読み込み直してください。</span>'; return; }
+    setBase(nb);
+    for (const it of items) addFile(it.name, it.buf, it.info);
     $('srcMsg').textContent = 'この端末に保存してあった元書体を ' + list.length + ' 件読み込みました。';
     afterSourcesChanged();
   }).catch(() => { });

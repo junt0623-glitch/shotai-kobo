@@ -6,6 +6,7 @@ const fs = require('fs');
 const PAGE = 'file://' + path.resolve(__dirname, '..', 'index.html');
 const FONT_DIR = path.resolve(__dirname, 'fonts');
 const FONTS = ['ExtraLight', 'Light', 'Regular', 'Bold', 'Black'].map(w => path.join(FONT_DIR, 'NotoSerifJP-' + w + '.otf'));
+const FONTS_GOTHIC = ['Thin', 'Light', 'Regular', 'Bold', 'Black'].map(w => path.join(FONT_DIR, 'NotoSansJP-' + w + '.otf'));
 const CASES = path.resolve(__dirname, 'cases.json');
 
 async function loadSources(page) {
@@ -125,4 +126,67 @@ test('bt09 案の比較に参考画像と案が並ぶ', async ({ page }) => {
   await expect(page.locator('#refImages img')).toHaveCount(1);
   await expect(page.locator('#refImages img')).toBeVisible();
   await expect(page.locator('#cases .case')).toHaveCount(3);
+});
+
+async function loadGothic(page) {
+  await page.goto(PAGE);
+  await page.setInputFiles('#srcFiles', FONTS_GOTHIC);
+  await expect(page.locator('#slotTable .ok')).toHaveCount(5, { timeout: 120000 });
+}
+
+test('bt10 ゴシック5つが5段階に割り当てられ、名前が「工房ゴシック」になる', async ({ page }) => {
+  await loadGothic(page);
+  const vals = await page.locator('#slotTable tbody tr td:nth-child(3)').allInnerTexts();
+  expect(vals).toEqual(['100', '300', '400', '700', '900']);
+  await expect(page.locator('#baseInfo')).toContainText('ゴシック');
+  await expect(page.locator('#nameJa')).toHaveValue('工房ゴシック');
+  await expect(page.locator('#nameEn')).toHaveValue('Kobo Gothic');
+});
+
+test('bt11 ゴシック5段階を書き出すと、収録6,879字・95字、読込テストOK、ZIPに5ファイル、書体名と太さの値', async ({ page }) => {
+  test.setTimeout(900000);
+  await loadGothic(page);
+  await page.click('nav button[data-tab=cmp]');
+  await page.setInputFiles('#loadCases', CASES);
+  await page.click('[data-ap="0"]');
+  await page.click('nav button[data-tab=out]');
+  await page.click('#buildBtn');
+  await expect(page.locator('#progMsg')).toHaveText(/^完了/, { timeout: 880000 });
+  const rows = page.locator('#resTable tbody tr');
+  await expect(rows).toHaveCount(5);
+  for (let i = 0; i < 5; i++) {
+    const t = await rows.nth(i).innerText();
+    expect(t).toContain('6,879／6,879');
+    expect(t).toContain('95／95');
+    expect(t).toContain('114／114');
+    expect(t).toContain('OK');
+  }
+  // 書き出したファイルの名前表と太さの値
+  const info = await page.evaluate(() => ['xl', 'l', 'r', 'b', 'h'].map(k => {
+    const t = window.__kobo.state.results[k].r.ttf;
+    const f = opentype.parse(t.buffer.slice(t.byteOffset, t.byteOffset + t.byteLength));
+    return { ja: f.names.fontFamily.ja, en: f.names.fontFamily.en, wc: f.tables.os2.usWeightClass };
+  }));
+  expect(info.map(x => x.ja)).toEqual(['工房ゴシック 極細', '工房ゴシック 細', '工房ゴシック', '工房ゴシック 太', '工房ゴシック 極太']);
+  expect(info.map(x => x.en)).toEqual(['Kobo Gothic Thin', 'Kobo Gothic Light', 'Kobo Gothic', 'Kobo Gothic Bold', 'Kobo Gothic Black']);
+  expect(info.map(x => x.wc)).toEqual([250, 300, 400, 700, 900]);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#zipBtn')]);
+  const buf = fs.readFileSync(await dl.path());
+  const names = (buf.toString('latin1').match(/KoboGothic-[A-Za-z]+\.ttf/g) || []);
+  expect(new Set(names).size).toBe(5);
+});
+
+test('bt12 明朝とゴシックを混ぜて選ぶと止まり、選び直すと種類が切り替わる', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.setInputFiles('#srcFiles', [FONTS[2], FONTS_GOTHIC[2]]);
+  await expect(page.locator('#srcMsg')).toContainText('混ざっています');
+  await expect(page.locator('#slotTable .ok')).toHaveCount(0);
+  // 明朝を読み込んだあとゴシックを読み込むと、ゴシックに切り替わる
+  await page.setInputFiles('#srcFiles', FONTS);
+  await expect(page.locator('#slotTable .ok')).toHaveCount(5, { timeout: 120000 });
+  await expect(page.locator('#nameJa')).toHaveValue('工房明朝');
+  await page.setInputFiles('#srcFiles', FONTS_GOTHIC);
+  await expect(page.locator('#slotTable tbody tr td:nth-child(3)')).toHaveText(['100', '300', '400', '700', '900'], { timeout: 120000 });
+  await expect(page.locator('#nameJa')).toHaveValue('工房ゴシック');
+  await expect(page.locator('#srcMsg')).toContainText('ゴシックに切り替えました');
 });

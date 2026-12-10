@@ -1,0 +1,26 @@
+name: bt-tests
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: 元書体（Noto Serif JP）をダウンロード
+        run: |
+          mkdir -p tests/fonts
+          for w in ExtraLight Light Regular Bold Black; do
+            curl -sSfL -o tests/fonts/NotoSerifJP-$w.otf https://raw.githubusercontent.com/notofonts/noto-cjk/main/Serif/SubsetOTF/JP/NotoSerifJP-$w.otf
+          done
+      - run: npm install
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report

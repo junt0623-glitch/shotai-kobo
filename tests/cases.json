@@ -1,0 +1,5 @@
+{"kind":"shotai-kobo-designs","version":1,"designs":[
+ {"name":"試験案A 変更なし","note":"テスト用","params":{}},
+ {"name":"試験案B 丸み","note":"テスト用","params":{"round":12,"weightDelta":4}},
+ {"name":"試験案C 中抜き","note":"テスト用","params":{"deco":"hollow","decoWidth":10,"weightDelta":10,"slant":6}}
+]}

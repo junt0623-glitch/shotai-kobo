@@ -1,0 +1,12 @@
+{
+  "name": "shotai-kobo",
+  "private": true,
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1",
+    "opentype.js": "1.3.4",
+    "clipper-lib": "6.4.2"
+  }
+}

@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>書体工房</title>
+<style>
+:root{--ink:#1d1d1f;--sub:#5b5b63;--line:#d9d6cf;--bg:#f7f5f0;--card:#fff;--accent:#3d5a80;--accent2:#284060;--ok:#2e7d4f;--warn:#a5521a;--ng:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;color:var(--ink);background:var(--bg);font-size:15px;line-height:1.6}
+header{padding:14px 20px 0;background:var(--card);border-bottom:1px solid var(--line)}
+header h1{margin:0;font-size:20px;letter-spacing:.08em}
+header p{margin:2px 0 10px;color:var(--sub);font-size:13px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{border:1px solid var(--line);border-bottom:none;background:#efece5;padding:8px 14px;border-radius:8px 8px 0 0;font-size:14px;cursor:pointer;color:var(--ink)}
+nav button[aria-selected="true"]{background:var(--bg);font-weight:600}
+main{padding:16px 20px 40px;max-width:1400px}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:16px;margin:0 0 8px}
+.card h3{font-size:14px;margin:12px 0 6px}
+.muted{color:var(--sub);font-size:13px}
+button.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:14px;cursor:pointer;margin:3px 4px 3px 0}
+button.btn:hover{background:var(--accent2)}
+button.btn.sec{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+button.btn.big{font-size:16px;padding:12px 20px}
+button.btn:disabled{background:#b9b9bf;border-color:#b9b9bf;color:#fff;cursor:not-allowed}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+th{background:#f2efe8;font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:var(--ok);font-weight:600}.ng{color:var(--ng);font-weight:600}.warn{color:var(--warn)}
+.grid2{display:grid;grid-template-columns:minmax(280px,380px) 1fr;gap:14px;align-items:start}
+@media (max-width:860px){.grid2{grid-template-columns:1fr}}
+.param{margin:0 0 10px}
+.param label{display:flex;justify-content:space-between;font-size:14px;gap:8px}
+.param .row{display:flex;gap:8px;align-items:center}
+.param input[type=range]{flex:1;min-width:0}
+.param input[type=number]{width:74px;font-size:14px;padding:3px}
+.param select{width:100%;font-size:14px;padding:4px}
+.param .note{font-size:12px;color:var(--sub)}
+input[type=text],textarea{font-size:15px;padding:6px;border:1px solid var(--line);border-radius:6px;width:100%;font-family:inherit}
+textarea{min-height:76px}
+.banner{padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:14px}
+.banner.ok{background:#e7f4ec;color:var(--ok);border:1px solid #b5dcc4}
+.banner.warn{background:#fbefe4;color:var(--warn);border:1px solid #ecc9a9}
+.banner.info{background:#eaf0f7;color:var(--accent2);border:1px solid #c3d2e5}
+canvas.pv{width:100%;background:#fff;border:1px solid var(--line);border-radius:6px;display:block}
+.cases{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.case h3{margin:0 0 4px;font-size:16px}
+.case .sum{font-size:12px;color:var(--sub);min-height:2.4em}
+.progress{height:10px;background:#e7e4dc;border-radius:5px;overflow:hidden}
+.progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
+.inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.inline label{font-size:14px}
+code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
+.testline{font-size:30px;line-height:1.5;padding:6px 0;border-bottom:1px dashed var(--line);word-break:break-all}
+details summary{cursor:pointer;font-weight:600}
+ol li,ul li{margin-bottom:4px}
+.hidden{display:none}
+.refs{display:flex;gap:12px;flex-wrap:wrap}
+figure.ref{margin:0;border:1px solid var(--line);border-radius:8px;padding:8px;background:#fff;max-width:100%}
+figure.ref img{max-width:100%;max-height:260px;display:block}
+figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
+</style>
+</head>
+<body>
+<header>
+<h1>書体工房</h1>
+<p>明朝体（源ノ明朝／Noto Serif JP）をもとに、オリジナルの書体をつくってWordなどで使えるフォントに書き出します。インターネット接続は不要です。</p>
+<nav role="tablist">
+<button role="tab" data-tab="src" aria-selected="true">① 元書体</button>
+<button role="tab" data-tab="adj" aria-selected="false">② 調整</button>
+<button role="tab" data-tab="cmp" aria-selected="false">③ 案の比較</button>
+<button role="tab" data-tab="out" aria-selected="false">④ 書き出し</button>
+<button role="tab" data-tab="help" aria-selected="false">使い方</button>
+</nav>
+</header>
+<main>
+<div id="statusBanner" class="banner info hidden"></div>
+
+<!-- ① 元書体 -->
+<section class="tab on" id="tab-src">
+<div class="card">
+<h2>元書体を読み込む</h2>
+<p class="muted">源ノ明朝の日本語版「Noto Serif JP」の、太さごとに分かれたファイル（静的フォント）を5つ読み込みます。ファイルは次の場所にあります（ブラウザだけで入手できます）。</p>
+<ol class="muted">
+<li>ブラウザで <span class="mono">https://github.com/notofonts/noto-cjk/tree/main/Serif/SubsetOTF/JP</span> を開く</li>
+<li><span class="mono">NotoSerifJP-ExtraLight.otf</span>・<span class="mono">-Light.otf</span>・<span class="mono">-Regular.otf</span>・<span class="mono">-Bold.otf</span>・<span class="mono">-Black.otf</span> を順に開き、右上の「Download raw file」（下向き矢印）でダウンロード</li>
+<li>下のボタンから5つまとめて選ぶ（太さは自動で割り当てます）</li>
+</ol>
+<div class="inline">
+<label class="btn" style="display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:9px 14px;cursor:pointer">元書体ファイルを選ぶ<input id="srcFiles" type="file" accept=".otf,.ttf,font/otf,font/ttf" multiple style="display:none"></label>
+<label><input type="checkbox" id="keepSrc" checked> この端末に保存する（次回から読み込み不要）</label>
+<button class="btn sec" id="clearSrc">保存した元書体を消す</button>
+</div>
+<div id="srcMsg" class="muted" style="margin-top:6px"></div>
+</div>
+<div class="card">
+<h2>太さの割り当て</h2>
+<table id="slotTable"><thead><tr><th>段階</th><th>使うファイル</th><th>元の太さの値</th><th>横画の太さ</th><th>状態</th></tr></thead><tbody></tbody></table>
+<p class="muted">割り当ては、ファイルに書かれた太さの値（200＝ExtraLight、300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。違う場合は選び直してください。</p>
+</div>
+<div class="card">
+<h2>元書体の権利表記</h2>
+<div id="licenseInfo" class="muted">（読み込むと表示します）</div>
+</div>
+</section>
+
+<!-- ② 調整 -->
+<section class="tab" id="tab-adj">
+<div id="approveBanner" class="banner warn">まだ承認された案はありません。調整が決まったら「この設定で作成（承認）」を押してください。</div>
+<div class="grid2">
+<div class="card">
+<h2>設計書（案）</h2>
+<div class="param"><label for="dName">案の名前</label><input type="text" id="dName" value="案（名前未設定）"></div>
+<div class="param"><label for="dNote">メモ</label><input type="text" id="dNote" value=""></div>
+<div class="inline">
+<label class="btn sec" style="display:inline-block;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--accent);color:var(--accent);background:#fff">設計書を読み込む<input type="file" id="loadDesign" accept=".json,application/json" style="display:none"></label>
+<button class="btn sec" id="saveDesign">設計書を保存</button>
+<button class="btn sec" id="resetDesign">初期値に戻す</button>
+</div>
+<h3>全体の調整</h3>
+<div id="params"></div>
+<button class="btn big" id="approveCurrent">この設定で作成（承認）</button>
+</div>
+<div>
+<div class="card">
+<h2>見本</h2>
+<div class="param"><label for="sampleText">見本の文</label><textarea id="sampleText">愛知県陶磁美術館　青磁と白磁
+永国書東　あいうえお　アイウエオ
+「中国陶磁」、約〜千年。≒ Ceramics 2026</textarea></div>
+<div class="inline">
+<label>表示する太さ <select id="pvWeight"><option value="all">5段階を並べる</option></select></label>
+<label>大きさ <input type="range" id="pvSize" min="24" max="160" value="56"> <span id="pvSizeV">56</span>px</label>
+<label><input type="checkbox" id="pvVert"> 縦書き</label>
+</div>
+<canvas id="pvCanvas" class="pv" width="1000" height="400"></canvas>
+<div id="pvNote" class="muted"></div>
+</div>
+<div class="card">
+<h2>線の平均の太さ</h2>
+<p class="muted">「永国書東三川」の6字について、輪郭の面積×2÷周の長さで求めた値（1/1000em）です。極細から極太へ順に大きくなっていれば、5段階の差が保たれています。</p>
+<table id="strokeTable"><thead><tr><th>段階</th><th class="num">平均の線幅</th><th class="num">縦画（「川」の中央）</th><th class="num">横画（「三」の中央）</th></tr></thead><tbody></tbody></table>
+<div id="strokeVerdict" style="margin-top:6px"></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ③ 案の比較 -->
+<section class="tab" id="tab-cmp">
+<div class="card">
+<h2>案を並べて比べる</h2>
+<p class="muted">Claudeから届いた設計書（「〇〇風」の案）を読み込み、同じ見本の文で比べます。1つのファイルに複数の案が入っていても読み込めます。気に入った案の「この案で作成」を押すと承認され、書き出しができるようになります。</p>
+<div class="inline">
+<label class="btn" style="display:inline-block;background:var(--accent);color:#fff;border-radius:8px;padding:9px 14px;cursor:pointer">設計書をまとめて読み込む<input type="file" id="loadCases" accept=".json,application/json" multiple style="display:none"></label>
+<label>比べる太さ <select id="cmpWeight"></select></label>
+<label>大きさ <input type="range" id="cmpSize" min="24" max="120" value="44"></label>
+<label class="btn sec" style="display:inline-block;border-radius:8px;padding:9px 14px;cursor:pointer;border:1px solid var(--accent);color:var(--accent);background:#fff">参考画像を並べる<input type="file" id="loadRef" accept="image/*" multiple style="display:none"></label>
+</div>
+<p class="muted">参考画像は、比べるためにこの画面に表示するだけです。どこにも保存・送信しません。</p>
+<div id="refImages" class="refs"></div>
+</div>
+<div class="cases" id="cases"></div>
+</section>
+
+<!-- ④ 書き出し -->
+<section class="tab" id="tab-out">
+<div id="outApproval" class="banner warn">承認された案がありません。②調整 または ③案の比較 で「この案で作成」を押してください。</div>
+<div class="card">
+<h2>フォントの名前</h2>
+<div class="grid2" style="grid-template-columns:1fr 1fr">
+<div class="param"><label for="nameJa">日本語の名前（Wordのフォント一覧に出る名前）</label><input type="text" id="nameJa" value="工房明朝"></div>
+<div class="param"><label for="nameEn">英字の名前（半角英数字と空白）</label><input type="text" id="nameEn" value="Kobo Mincho"></div>
+<div class="param"><label for="designer">作った人（任意）</label><input type="text" id="designer" value=""></div>
+</div>
+<div id="nameMsg" class="muted"></div>
+<p class="muted">標準は「工房明朝」、ほかは「工房明朝 極細」「工房明朝 細」「工房明朝 太」「工房明朝 極太」のように、別々の書体として一覧に出ます。</p>
+</div>
+<div class="card">
+<h2>作る</h2>
+<div class="inline" id="outWeights"></div>
+<div class="inline" style="margin-top:8px">
+<button class="btn big" id="buildBtn" disabled>フォントを作る</button>
+<button class="btn sec" id="cancelBtn" disabled>中止</button>
+</div>
+<div class="progress" style="margin-top:8px"><div id="progBar"></div></div>
+<div id="progMsg" class="muted"></div>
+</div>
+<div class="card">
+<h2>できたフォント</h2>
+<table id="resTable"><thead><tr><th>段階</th><th>ファイル</th><th class="num">大きさ</th><th class="num">字形数</th><th class="num">JIS第1・第2水準</th><th class="num">英数字・記号（ASCII）</th><th class="num">追加分（¥・半角カナ・丸数字）</th><th class="num">縦書き用字形</th><th class="num">平均の線幅</th><th>読込テスト</th><th></th></tr></thead><tbody></tbody></table>
+<div id="resVerdict" style="margin-top:8px"></div>
+<div class="inline" style="margin-top:8px"><button class="btn" id="zipBtn" disabled>まとめてZIPでダウンロード</button><span class="muted">ZIPには、フォント・ライセンス文（OFL）・設計書・説明書きが入ります。</span></div>
+</div>
+<div class="card">
+<h2>書き出したフォントでの表示（ブラウザの読込テスト）</h2>
+<p class="muted">できたファイルをこのブラウザに読み込ませて表示しています。ここで表示されれば、ファイルの形式に問題はありません。</p>
+<div id="liveTest"></div>
+</div>
+</section>
+
+<!-- 使い方 -->
+<section class="tab" id="tab-help">
+<div class="card">
+<h2>作り方の流れ</h2>
+<ol>
+<li>① 元書体：Noto Serif JP の5つのファイルを読み込みます（端末に保存しておけば次回は不要です）。</li>
+<li>「〇〇風」にしたいときは、Claudeに「〇〇風で案を出して」と頼みます。Claudeが設計書（.json）を2〜3案作り、見本の画像と一緒に渡します。</li>
+<li>③ 案の比較：設計書を読み込んで並べ、気に入った案の「この案で作成」を押します（承認）。</li>
+<li>② 調整：承認した案をスライダーで直すこともできます。直すと承認が外れるので、決まったらもう一度「この設定で作成（承認）」を押します。</li>
+<li>④ 書き出し：名前を決めて「フォントを作る」を押し、ダウンロードします。5段階すべてで数分かかることがあります。</li>
+</ol>
+</div>
+<div class="card">
+<h2>Windowsのパソコンに入れる</h2>
+<ol>
+<li>ZIPを開いて（右クリック→「すべて展開」）、中の <span class="mono">.ttf</span> ファイルを右クリック→「インストール」。</li>
+<li>Wordを開き直すと、フォント一覧に日本語の名前で出ます。</li>
+</ol>
+<p class="muted">職場のパソコンでは、フォントのインストールが制限されている場合があります（要確認）。Wordで「ファイルにフォントを埋め込む」を使うと、そのフォントのない相手のパソコンでも表示できます。埋め込みを許可する設定で書き出しています。</p>
+</div>
+<div class="card">
+<h2>Wordで確かめる</h2>
+<h3>職場のパソコンのWord（デスクトップ版）で確かめる</h3>
+<ol>
+<li>④書き出しでZIPをダウンロードし、右クリック→「すべて展開」。中の .ttf を右クリック→「インストール」（5つとも）。インストールできない場合は、下の「インストールせずに確かめる」へ。</li>
+<li>Wordを開き直し、フォント名の欄に「工房明朝」と入力。「工房明朝 極細」「工房明朝 細」「工房明朝」「工房明朝 太」「工房明朝 極太」の5つが出ることを確かめる。</li>
+<li>「愛知県陶磁美術館　青磁と白磁「中国陶磁」、約〜千年。」を5つの太さで表示し、細い順に太くなることを確かめる。</li>
+<li>「¥100　ｱｲｳｴｵ ｶﾞｷﾞ　①⑳㉑㊿」を入力し、四角（□）や別の書体にならないことを確かめる。</li>
+<li>「レイアウト」→「文字列の方向」→「縦書き」にして、「、」「。」「「」」「ー」「〜」が縦書きの形になることを確かめる。</li>
+<li>「ファイル」→「オプション」→「保存」→「ファイルにフォントを埋め込む」にチェックして保存。続けて「名前を付けて保存」でPDFにし、PDFを開いて「ファイル」→「プロパティ」→「フォント」に工房明朝が「埋め込みサブセット」と出ることを確かめる。</li>
+</ol>
+<h3>インストールせずに確かめる（Word for the web など）</h3>
+<ol>
+<li>Claudeから受け取った「Word確認用_埋め込み.docx」（試験用フォントを埋め込んだ文書）を、OneDrive（ブラウザ）にアップロードする。</li>
+<li>OneDriveで開くと、Word for the web で表示される。</li>
+<li>文字が<b>輪郭だけ（中抜き）で右に傾いて</b>表示されれば、埋め込んだフォントが使われています。ふつうの明朝体で表示されたら、埋め込みは使われていません。</li>
+<li>同じファイルをデスクトップ版のWordで開いて確かめることもできます（インストールは不要）。</li>
+</ol>
+<p class="muted">Microsoftの説明では、フォントを埋め込めるのはデスクトップ版（Windows・Mac）だけで、埋め込み済みの文書はOfficeの各環境で表示できる、とされています。Googleドキュメントは自作のフォントを使えないため、確認には使えません。</p>
+</div>
+<div class="card">
+<h2>iPhone・iPadについて</h2>
+<p>このツールの操作（読み込み・調整・比較・書き出し）はiPhone・iPadのSafariでもできます。ただし、5段階をまとめて作ると時間とメモリが多く必要なので、作るのはパソコンをおすすめします。iPhone・iPadの標準機能では、フォントファイルを直接インストールできません（専用アプリなどが必要。要確認）。</p>
+</div>
+<div class="card">
+<h2>収録している文字</h2>
+<p>JIS第1・第2水準（JIS X 0208の6,879字）、半角の英数字・記号（ASCIIの95字）、追加分114字（「¥」、半角カナ63字、丸数字①〜㊿の50字）です。Windowsで入力したときの符号の違い（「〜」と「～」、「∥」と「‖」など）にも両方対応しています。縦書き用の句読点・括弧・長音などの字形も入っています。</p>
+<p class="muted">元書体にない「≒」は、元書体の「＝」に点を2つ加えて作っています。半角の「\」（バックスラッシュ）は元書体どおりの形です（MS明朝のように「¥」の形にはなりません）。</p>
+</div>
+<div class="card">
+<h2>ライセンス</h2>
+<p>元書体の源ノ明朝／Noto Serif JP は SIL Open Font License 1.1（OFL）で公開されています。このツールで作ったフォントはOFLの「改変版」にあたり、同じOFLのもとで使い・配ることができます。フォント単体を売ることはできません。また名前に元書体の名前（Noto、Source）や著作権者の名前（Adobe、Google）は使えないようにしています。ZIPにライセンス文を同梱しています。</p>
+<details><summary>このツールに組み込んでいるプログラムのライセンス</summary>
+<p class="muted">opentype.js（MIT License, Copyright (c) 2020 Frederik De Bleser）、Clipper（Boost Software License 1.0, Copyright Angus Johnson 2010-2017）。それぞれの全文はこのHTMLファイル内のコメントにあります。</p>
+</details>
+</div>
+</section>
+</main>
+
+<script type="text/plain" id="oflText">/*OFL_TEXT*/</script>
+<script>
+/*OPENTYPE_LICENSE*/
+/*OPENTYPE_JS*/
+</script>
+<script>
+/*CLIPPER_JS*/
+</script>
+<script>
+/*JIS_DATA*/
+</script>
+<script>
+/*ENGINE_JS*/
+</script>
+<script>
+/*APP_JS*/
+</script>
+</body>
+</html>

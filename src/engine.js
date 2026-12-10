@@ -18,7 +18,7 @@
   const PARAM_SPEC = [
     { key: 'weightDelta', label: '太さの微調整', min: -30, max: 40, step: 1, unit: '（1/1000em）', note: '5段階それぞれに同じ量を足します。細くしすぎた場合は線が消えないよう自動で制限します。' },
     { key: 'vStroke', label: '縦画の太さ', min: -15, max: 30, step: 1, unit: '（片側・1/1000em）', note: '縦の線を左右に太く（負の値で細く）します。横の線の太さは変わりません。+10で線幅は約20太くなります。' },
-    { key: 'hStroke', label: '横画の太さ', min: -12, max: 30, step: 1, unit: '（片側・1/1000em）', note: '横の線を上下に太く（負の値で細く）します。明朝体を太くするとゴシック体に近づきます。' },
+    { key: 'hStroke', label: '横画の太さ', min: -12, max: 30, step: 1, unit: '（片側・1/1000em）', note: '横の線を上下に太く（負の値で細く）します。' },
     { key: 'round', label: '角の丸み', min: 0, max: 40, step: 1, unit: '（半径）', note: '線の幅より大きくはできないため、細いウェイトでは自動で小さくなります。' },
     { key: 'width', label: '字幅（長体・平体）', min: 80, max: 120, step: 1, unit: '%', note: '100未満で長体、100超で平体。全角の送り幅は変えません。' },
     { key: 'faceScale', label: '字面の大きさ（漢字・記号）', min: 85, max: 105, step: 1, unit: '%' },

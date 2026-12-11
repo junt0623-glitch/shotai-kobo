@@ -9,6 +9,7 @@ parts = {
  '/*OPENTYPE_JS*/': rd('node_modules', 'opentype.js', 'dist', 'opentype.min.js').replace('//# sourceMappingURL=opentype.min.js.map', ''),
  '/*CLIPPER_JS*/': '/* Clipper (clipper-lib 6.4.2)\n' + rd('src', 'boost.txt') + '*/\n' + rd('node_modules', 'clipper-lib', 'clipper.js'),
  '/*JIS_DATA*/': rd('src', 'jisdata.js'),
+ '/*GFONTS_DATA*/': rd('src', 'gfonts.js'),
  '/*ENGINE_JS*/': rd('src', 'engine.js'),
  '/*APP_JS*/': rd('src', 'app.js'),
 }

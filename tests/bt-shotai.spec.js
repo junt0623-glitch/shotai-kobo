@@ -235,7 +235,7 @@ async function fakeLocalFonts(page, list) {
     window.queryLocalFonts = async () => meta.map((m, i) => Object.assign({}, m, { blob: async () => (await fetch('http://local-fonts.test/' + i)).blob() }));
   }, meta);
 }
-function localRow(page, family) { return page.locator('#localTable tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp('^' + family + '$') }) }); }
+function localRow(page, family) { return page.locator('#localTable tbody tr').filter({ has: page.locator('td:nth-child(2)', { hasText: new RegExp('^' + family + '$') }) }); }
 
 test('bt13 PCのフォント一覧に Noto Serif JP・Noto Sans JP が「使えます」と出て、選ぶと5段階に割り当てられ書き出せる', async ({ page }) => {
   test.setTimeout(900000);
@@ -336,13 +336,14 @@ test('bt17 .ttc（複数の書体をまとめたファイル）から1つずつ�
 // ---------- Googleフォント（取り寄せ先 raw.githubusercontent.com を tests/fonts/gf/ のファイルに置き換える） ----------
 const GF_DIR = path.join(FONT_DIR, 'gf');
 async function fakeGoogleFonts(page) {
-  await page.route('https://raw.githubusercontent.com/google/fonts/**', route => {
-    const f = path.join(GF_DIR, decodeURIComponent(route.request().url().split('/').pop()));
-    if (fs.existsSync(f)) route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' } });
+  await page.route('https://raw.githubusercontent.com/**', route => {
+    const name = decodeURIComponent(route.request().url().split('/').pop());
+    const f = [path.join(GF_DIR, name), path.join(FONT_DIR, name)].find(x => fs.existsSync(x));
+    if (f) route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' } });
     else route.abort('internetdisconnected');
   });
 }
-function gfRow(page, name) { return page.locator('#gfTable tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp('^' + name + '$') }) }); }
+function gfRow(page, name) { return page.locator('#gfTable tbody tr').filter({ has: page.locator('td:nth-child(2)', { hasText: new RegExp('^' + name + '$') }) }); }
 // 太さの値（OS/2 usWeightClass）を書き換える
 function setWeight(buf, wc) {
   const b = Buffer.from(buf); const n = b.readUInt16BE(4);
@@ -350,11 +351,11 @@ function setWeight(buf, wc) {
   return b;
 }
 
-test('bt18 Googleフォントの一覧に54書体が出て、Klee One を取り寄せると標準・太に割り当てられ書き出せる', async ({ page }) => {
+test('bt18 インターネットの一覧に52書体が出て、Klee One を取り寄せると標準・太に割り当てられ書き出せる', async ({ page }) => {
   test.setTimeout(600000);
   await fakeGoogleFonts(page);
   await page.goto(PAGE);
-  await expect(page.locator('#gfTable tbody tr')).toHaveCount(54);
+  await expect(page.locator('#gfTable tbody tr')).toHaveCount(52);
   await expect(gfRow(page, 'Klee One')).toContainText('6,878／6,879');
   await gfRow(page, 'Klee One').locator('button').click();
   await expect(page.locator('#gfMsg')).toContainText('「Klee One」の 2 件を取り寄せて読み込みました', { timeout: 120000 });
@@ -400,4 +401,31 @@ test('bt20 足りない字の数が出て書き出せる。取り寄せに失敗
   await gfRow(page, 'BIZ UDPMincho').locator('button').click();
   await expect(page.locator('#gfMsg')).toContainText('取り寄せられませんでした', { timeout: 60000 });
   await expect(page.locator('#gfMsg')).toContainText('https://github.com/google/fonts/tree/main/ofl/bizudpmincho');
+});
+
+test('bt21 インターネットの一覧のすべての行に「愛」の見本の画像が表示される', async ({ page }) => {
+  await page.goto(PAGE);
+  await expect(page.locator('#gfTable tbody tr')).toHaveCount(52);
+  await expect(page.locator('#gfTable tbody tr img.thumb')).toHaveCount(52);
+  const widths = await page.locator('#gfTable tbody tr img.thumb').evaluateAll(a => a.map(i => i.complete ? i.naturalWidth : 0));
+  expect(widths.every(w => w === 96)).toBe(true);
+});
+
+test('bt22 インターネットの一覧の Noto Serif JP（7太さ）を取り寄せると、明朝として5段階に割り当てられる', async ({ page }) => {
+  await fakeGoogleFonts(page);
+  await page.goto(PAGE);
+  await gfRow(page, 'Noto Serif JP').locator('button').click();
+  await expect(page.locator('#gfMsg')).toContainText('「Noto Serif JP」の 7 件を取り寄せて読み込みました', { timeout: 180000 });
+  await expect(page.locator('#baseInfo')).toContainText('明朝（源ノ明朝／Noto Serif JP）');
+  await expect(page.locator('#slotTable tbody tr td:nth-child(3)')).toHaveText(['200', '300', '400', '700', '900']);
+});
+
+test('bt23 PCのフォントの一覧の各行に「愛」の見本が描かれる', async ({ page }) => {
+  await fakeLocalFonts(page, serifFaces().concat(sansFaces()));
+  await page.goto(PAGE);
+  await page.click('#localBtn');
+  await expect(page.locator('#localMsg')).toContainText('2書体（10ファイル）', { timeout: 120000 });
+  await expect(page.locator('#localTable tbody tr img.thumb')).toHaveCount(2);
+  const widths = await page.locator('#localTable tbody tr img.thumb').evaluateAll(a => a.map(i => i.complete ? i.naturalWidth : 0));
+  expect(widths).toEqual([96, 96]);
 });

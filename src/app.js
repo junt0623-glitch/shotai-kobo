@@ -161,9 +161,10 @@
     renderLocal();
   }
   function renderLocal() {
-    const jaOnly = $('localJaOnly').checked, q = $('localFilter').value.trim().toLowerCase();
+    const jaOnly = $('localJaOnly').checked, usableOnly = $('localUsableOnly').checked, q = $('localFilter').value.trim().toLowerCase();
     const tb = $('localTable').querySelector('tbody'); tb.innerHTML = ''; let shown = 0;
     local.groups.forEach((g, gi) => {
+      if (usableOnly && !usable(g)) return;
       if (jaOnly && !(g.info && g.info.ja)) return;
       if (q && !g.family.toLowerCase().includes(q)) return;
       shown++;
@@ -180,7 +181,7 @@
       tr.innerHTML = `<td>${esc(g.family)}</td><td>${esc(styles)}</td><td>${g.info && g.info.ja ? '○' : '—'}</td><td class="lic">${lic}</td><td>${st}</td><td><button class="btn sec" data-lg="${gi}" ${usable(g) ? '' : 'disabled'}>元書体にする</button></td>`;
       tb.appendChild(tr);
     });
-    $('localCount').textContent = shown + '書体を表示しています。';
+    $('localCount').textContent = shown + '書体を表示しています。' + (!shown && usableOnly ? '（使えるフォントがありません。「使えるフォントだけ表示」を外すと、使えないものも理由つきで見られます）' : '');
     tb.querySelectorAll('[data-lg]').forEach(b => b.addEventListener('click', () => useLocal(local.groups[+b.dataset.lg])));
   }
   async function useLocal(g) {
@@ -195,6 +196,7 @@
   }
   $('localBtn').addEventListener('click', listLocal);
   $('localJaOnly').addEventListener('change', renderLocal);
+  $('localUsableOnly').addEventListener('change', renderLocal);
   $('localFilter').addEventListener('input', renderLocal);
 
   function renderSlots() {

@@ -19,6 +19,9 @@ jobs:
           for w in Thin Light Regular Bold Black; do
             curl -sSfL -o tests/fonts/NotoSansJP-$w.otf https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/JP/NotoSansJP-$w.otf
           done
+          for w in Medium SemiBold; do
+            curl -sSfL -o tests/fonts/NotoSerifJP-$w.otf https://raw.githubusercontent.com/notofonts/noto-cjk/main/Serif/SubsetOTF/JP/NotoSerifJP-$w.otf
+          done
           mkdir -p tests/fonts/gf
           for f in kleeone/KleeOne-Regular kleeone/KleeOne-SemiBold sawarabimincho/SawarabiMincho-Regular; do
             curl -sSfL -o tests/fonts/gf/$(basename $f).ttf https://raw.githubusercontent.com/google/fonts/main/ofl/$f.ttf

@@ -53,6 +53,8 @@ canvas.pv{width:100%;background:#fff;border:1px solid var(--line);border-radius:
 .progress>div{height:100%;width:0;background:var(--accent);transition:width .2s}
 .inline{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 #localTable td.lic{font-size:12px;color:var(--sub);max-width:320px;word-break:break-all}
+img.thumb{width:48px;height:48px;display:block;background:#fff;border:1px solid var(--line);border-radius:6px}
+span.nothumb{display:inline-block;width:48px;text-align:center;color:var(--sub);font-size:12px}
 .inline label{font-size:14px}
 code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:13px}
 .testline{font-size:30px;line-height:1.5;padding:6px 0;border-bottom:1px dashed var(--line);word-break:break-all}
@@ -100,12 +102,12 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <div id="srcMsg" class="muted" style="margin-top:6px"></div>
 </div>
 <div class="card">
-<h2>Googleフォントから選ぶ（インターネット接続が必要）</h2>
-<p class="muted">Googleフォントのうち、日本語に対応し、ライセンスが SIL Open Font License で、太さごとのファイルがある書体の一覧です（<span id="gfChecked"></span> に確認）。「取り寄せて元書体にする」を押すと、GitHub（google/fonts）からその書体のすべての太さを取り寄せます。「この端末に保存する」にチェックしておけば、次回からはインターネットなしで使えます。</p>
-<p class="muted">「JIS第1・第2水準」は、標準の太さのファイルで数えた収録数です。6,879に足りない字は、書き出したフォントに入りません。一覧にない書体（可変フォントだけの Noto Sans JP・M PLUS 1 など、ライセンスが Apache 2.0 の Kosugi など）は使えません。</p>
+<h2>インターネットから選ぶ（Googleフォントほか・インターネット接続が必要）</h2>
+<p class="muted">インターネットで配布されているフォントのうち、日本語に対応し、ライセンスが SIL Open Font License で、太さごとのファイルがあり、JIS第1・第2水準を3,000字以上収録している書体の一覧です（<span id="gfChecked"></span> に確認）。「取り寄せて元書体にする」を押すと、配布元（GitHub）からその書体のすべての太さを取り寄せます。「この端末に保存する」にチェックしておけば、次回からはインターネットなしで使えます。</p>
+<p class="muted">「見本」は、その書体の「愛」を描いた画像です。「JIS第1・第2水準」は、標準の太さのファイルで数えた収録数です。6,879に足りない字は、書き出したフォントに入りません。一覧にない書体（可変フォントだけの M PLUS 1・Murecho など、ライセンスが Apache 2.0 の Kosugi など、収録が3,000字未満のもの）は使えません。</p>
 <div class="inline"><input type="text" id="gfFilter" placeholder="名前で絞り込む"><span id="gfCount" class="muted"></span></div>
 <div id="gfMsg" class="muted" style="margin-top:6px"></div>
-<table id="gfTable"><thead><tr><th>書体名</th><th>太さ</th><th class="num">JIS第1・第2水準</th><th></th></tr></thead><tbody></tbody></table>
+<table id="gfTable"><thead><tr><th>見本</th><th>書体名</th><th>配布元</th><th>太さ</th><th class="num">JIS第1・第2水準</th><th></th></tr></thead><tbody></tbody></table>
 </div>
 <div class="card">
 <h2>このPCのフォントから選ぶ</h2>
@@ -121,12 +123,12 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 <input type="text" id="localFilter" placeholder="名前で絞り込む">
 <span id="localCount" class="muted"></span>
 </div>
-<table id="localTable"><thead><tr><th>書体名</th><th>PCにある太さ</th><th>日本語</th><th>ライセンス</th><th>状態</th><th></th></tr></thead><tbody></tbody></table>
+<table id="localTable"><thead><tr><th>見本</th><th>書体名</th><th>PCにある太さ</th><th>日本語</th><th>ライセンス</th><th>状態</th><th></th></tr></thead><tbody></tbody></table>
 </div>
 <div class="card">
 <h2>太さの割り当て</h2>
 <table id="slotTable"><thead><tr><th>段階</th><th>使うファイル</th><th>元の太さの値</th><th>横画の太さ</th><th>状態</th><th class="num">JIS第1・第2水準</th></tr></thead><tbody></tbody></table>
-<p class="muted">割り当ては、ファイルに書かれた太さの値（明朝は 200＝ExtraLight、ゴシックは 100＝Thin が極細。どちらも 300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。PCのフォント・Googleフォント（その他）は、標準に 400 に一番近いファイルを割り当て、それより細い段階・太い段階には、太さの順を崩さずに近いファイルを割り当てます（無い段階は作りません）。書き出すフォントの極細の太さの値は、どれも 250 です。違う場合は選び直してください。</p>
+<p class="muted">割り当ては、ファイルに書かれた太さの値（明朝は 200＝ExtraLight、ゴシックは 100＝Thin が極細。どちらも 300＝Light、400＝Regular、700＝Bold、900＝Black）で自動的に決めます。PCのフォント・インターネットのフォント（その他）は、標準に 400 に一番近いファイルを割り当て、それより細い段階・太い段階には、太さの順を崩さずに近いファイルを割り当てます（無い段階は作りません）。書き出すフォントの極細の太さの値は、どれも 250 です。違う場合は選び直してください。</p>
 </div>
 <div class="card">
 <h2>元書体の権利表記</h2>

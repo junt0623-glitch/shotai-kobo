@@ -167,6 +167,21 @@
   }
   $('srcFiles').addEventListener('change', e => { handleFiles(Array.from(e.target.files)); e.target.value = ''; });
 
+  // 「愛」1字の見本（96×96の画像）。フォントに「愛」が無ければ空文字
+  let thumbN = 0;
+  async function drawThumb(buf) {
+    try {
+      if (!E.cmapHas(buf, 0x611B)) return '';
+      const name = 'kobothumb' + (++thumbN);
+      const ff = new FontFace(name, buf); await ff.load(); document.fonts.add(ff);
+      const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d');
+      x.font = '80px "' + name + '"'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#1d1d1f'; x.fillText('愛', 48, 50);
+      document.fonts.delete(ff);
+      return c.toDataURL('image/png');
+    } catch (e) { return ''; }
+  }
+  function thumbHtml(src, name) { return src ? `<img class="thumb" src="${src}" alt="${esc(name)}の「愛」">` : '<span class="nothumb">—</span>'; }
+
   // ---------- このPCのフォント（Local Font Access。パソコンの Chrome など） ----------
   const local = { groups: [] };
   const usable = g => !!(g.info && g.info.ofl && !g.info.fvar);
@@ -188,8 +203,9 @@
       if (++i % 5 === 0) { $('localMsg').textContent = '調べています… ' + i + '／' + map.size; await tick(); }
       const rep = faces.find(f => /regular|normal|book/i.test(f.style)) || faces[0];
       let info = null, err = '';
-      try { info = E.sfntInfo(E.sfntFromCollection(await (await rep.blob()).arrayBuffer(), rep.postscriptName)); } catch (e) { err = e.message; }
-      groups.push({ family, faces, info, err });
+      let thumb = '';
+      try { const buf = E.sfntFromCollection(await (await rep.blob()).arrayBuffer(), rep.postscriptName); info = E.sfntInfo(buf); thumb = await drawThumb(buf); } catch (e) { err = e.message; }
+      groups.push({ family, faces, info, err, thumb });
     }
     groups.sort((a, b) => (usable(b) - usable(a)) || a.family.localeCompare(b.family));
     local.groups = groups;
@@ -215,7 +231,7 @@
         else st = '<span class="ok">使えます</span>';
       }
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${esc(g.family)}</td><td>${esc(styles)}</td><td>${g.info && g.info.ja ? '○' : '—'}</td><td class="lic">${lic}</td><td>${st}</td><td><button class="btn sec" data-lg="${gi}" ${usable(g) ? '' : 'disabled'}>元書体にする</button></td>`;
+      tr.innerHTML = `<td>${thumbHtml(g.thumb, g.family)}</td><td>${esc(g.family)}</td><td>${esc(styles)}</td><td>${g.info && g.info.ja ? '○' : '—'}</td><td class="lic">${lic}</td><td>${st}</td><td><button class="btn sec" data-lg="${gi}" ${usable(g) ? '' : 'disabled'}>元書体にする</button></td>`;
       tb.appendChild(tr);
     });
     $('localCount').textContent = shown + '書体を表示しています。' + (!shown && usableOnly ? '（使えるフォントがありません。「使えるフォントだけ表示」を外すと、使えないものも理由つきで見られます）' : '');
@@ -233,7 +249,7 @@
   }
   $('localBtn').addEventListener('click', listLocal);
 
-  // ---------- Googleフォント（GitHub google/fonts から取り寄せる。インターネット接続が必要） ----------
+  // ---------- インターネットのフォント（Googleフォントほか。GitHub から取り寄せる。インターネット接続が必要） ----------
   const GF = window.SHOTAI_GFONTS || { families: [] };
   let gfBusy = false;
   function renderGF() {
@@ -241,11 +257,11 @@
     const q = $('gfFilter').value.trim().toLowerCase();
     const tb = $('gfTable').querySelector('tbody'); tb.innerHTML = ''; let shown = 0;
     GF.families.forEach((g, gi) => {
-      if (q && !g.n.toLowerCase().includes(q)) return;
+      if (q && !(g.n + ' ' + (g.ja || '')).toLowerCase().includes(q)) return;
       shown++;
       const full = g.j === charset.entries.length;
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${esc(g.n)}</td><td>${g.f.map(x => x[1]).join('・')}</td><td class="num"><span class="${full ? 'ok' : 'warn'}">${g.j.toLocaleString()}／${charset.entries.length.toLocaleString()}</span></td><td><button class="btn sec" data-gf="${gi}">取り寄せて元書体にする</button></td>`;
+      tr.innerHTML = `<td>${thumbHtml(g.t, g.n)}</td><td>${esc(g.n)}${g.ja ? '<br><span class="muted">' + esc(g.ja) + '</span>' : ''}</td><td>${esc(g.s)}</td><td>${g.f.map(x => x[1]).join('・')}</td><td class="num"><span class="${full ? 'ok' : 'warn'}">${g.j.toLocaleString()}／${charset.entries.length.toLocaleString()}</span></td><td><button class="btn sec" data-gf="${gi}">取り寄せて元書体にする</button></td>`;
       tb.appendChild(tr);
     });
     $('gfCount').textContent = shown + '書体を表示しています（全' + GF.families.length + '書体）。';
@@ -260,10 +276,10 @@
         const file = g.f[i][0];
         $('gfMsg').textContent = '「' + g.n + '」を取り寄せています… ' + (i + 1) + '／' + g.f.length + '（' + file + '）';
         let r;
-        try { r = await fetch(GF.base + g.d + '/' + encodeURIComponent(file)); if (!r.ok) throw new Error('HTTP ' + r.status); items.push({ name: file, buf: await r.arrayBuffer() }); }
+        try { r = await fetch(g.u + encodeURIComponent(file)); if (!r.ok) throw new Error('HTTP ' + r.status); items.push({ name: file, buf: await r.arrayBuffer() }); }
         catch (e) {
           $('gfMsg').innerHTML = '<span class="ng">取り寄せられませんでした（' + esc(e.message) + '）。インターネットにつながっていないか、職場のネットワークの設定で止められている可能性があります。</span><br>' +
-            '代わりに、ブラウザで <span class="mono">' + esc(GF.page + g.d) + '</span> を開き、.ttf ファイルを1つずつ開いて右上の「Download raw file」（下向き矢印）でダウンロードし、上の「元書体ファイルを選ぶ」でまとめて選んでください。';
+            '代わりに、ブラウザで <span class="mono">' + esc(g.p) + '</span> を開き、フォントファイル（.ttf・.otf）を1つずつ開いて右上の「Download raw file」（下向き矢印）でダウンロードし、上の「元書体ファイルを選ぶ」でまとめて選んでください。';
           return;
         }
       }

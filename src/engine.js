@@ -123,6 +123,33 @@
     const family = names[16] || stripWeightWord(names[1] || '');
     return { wc, fvar, ja, names, family, base: baseOfFamily(family), ofl: isOFL(names), reserved: reservedNames(names) };
   }
+  // cmap（Windows Unicode の形式4・12）にその字があるか
+  function cmapHas(buf, cp) {
+    const dv = new DataView(buf); const n = dv.getUint16(4); let cmap = -1;
+    for (let i = 0; i < n; i++) { const o = 12 + i * 16; if (tagAt(dv, o) === 'cmap') cmap = dv.getUint32(o + 8); }
+    if (cmap < 0) return false;
+    const cnt = dv.getUint16(cmap + 2);
+    for (let i = 0; i < cnt; i++) {
+      const pid = dv.getUint16(cmap + 4 + i * 8), eid = dv.getUint16(cmap + 6 + i * 8), t = cmap + dv.getUint32(cmap + 8 + i * 8);
+      if (!(pid === 3 && (eid === 1 || eid === 10)) && pid !== 0) continue;
+      const fmt = dv.getUint16(t);
+      if (fmt === 4 && cp <= 0xFFFF) {
+        const segX2 = dv.getUint16(t + 6), endO = t + 14, startO = endO + segX2 + 2, deltaO = startO + segX2, roO = deltaO + segX2;
+        for (let s = 0; s < segX2; s += 2) {
+          const end = dv.getUint16(endO + s), start = dv.getUint16(startO + s);
+          if (cp > end || cp < start) continue;
+          const ro = dv.getUint16(roO + s);
+          if (!ro) return ((cp + dv.getInt16(deltaO + s)) & 0xFFFF) !== 0;
+          const g = dv.getUint16(roO + s + ro + (cp - start) * 2);
+          return g !== 0;
+        }
+      } else if (fmt === 12) {
+        const ng = dv.getUint32(t + 12);
+        for (let k = 0; k < ng; k++) { const o = t + 16 + k * 12; if (cp >= dv.getUint32(o) && cp <= dv.getUint32(o + 4)) return true; }
+      }
+    }
+    return false;
+  }
   // .ttc（複数の書体をまとめたファイル）から、PostScript名が一致する1つを取り出して単独のフォントにする。.ttc でなければそのまま返す
   function sfntFromCollection(buf, psName) {
     const dv = new DataView(buf);
@@ -1036,7 +1063,7 @@
     return new Blob(parts.concat(central, [end]), { type: 'application/zip' });
   }
 
-  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, WEIGHTS_GOTHIC, WEIGHTS_OTHER, BASES, baseOfFamily, stripWeightWord, isOFL, reservedNames, sfntInfo, sfntFromCollection, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
+  const api = { DEFAULT_PARAMS, PARAM_SPEC, WEIGHTS, WEIGHTS_GOTHIC, WEIGHTS_OTHER, BASES, baseOfFamily, stripWeightWord, isOFL, reservedNames, sfntInfo, sfntFromCollection, cmapHas, normParams, paramsKey, buildCharset, loadSource, glyphForChar, averageStrokeWidth, strokeStats,
     buildFont, coverage, readCmapCodepoints, makeZip, isKanaCp, STROKE_SAMPLE, measureStrokes };
   root.ShotaiEngine = api;
   if (typeof module !== 'undefined') module.exports = api;

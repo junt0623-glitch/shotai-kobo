@@ -263,12 +263,19 @@ test('bt13 PCのフォント一覧に Noto Serif JP・Noto Sans JP が「使え�
   }
 });
 
-test('bt14 ライセンスがOFLでないフォントは「使えません」と出て選べず、ファイルで選んでも止まる', async ({ page }) => {
+test('bt14 最初は使えるフォントだけ表示。外すとOFLでないフォントが「使えません」と出て選べず、ファイルで選んでも止まる', async ({ page }) => {
   const fake = patch(fs.readFileSync(FONTS[2]), NOT_OFL);
   await fakeLocalFonts(page, [{ family: 'Fake Mincho', fullName: 'Fake Mincho Regular', postscriptName: 'NotoSerifJP-Regular', style: 'Regular', buffer: fake }].concat(sansFaces()));
   await page.goto(PAGE);
   await page.click('#localBtn');
   await expect(page.locator('#localMsg')).toContainText('使えるのは 1書体', { timeout: 120000 });
+  // 最初は使えるフォントだけ表示
+  await expect(page.locator('#localTable tbody tr')).toHaveCount(1);
+  await expect(localRow(page, 'Noto Sans JP')).toContainText('使えます');
+  await expect(localRow(page, 'Fake Mincho')).toHaveCount(0);
+  // 「使えるフォントだけ表示」を外すと、使えないものも理由つきで出る
+  await page.uncheck('#localUsableOnly');
+  await expect(page.locator('#localTable tbody tr')).toHaveCount(2);
   await expect(localRow(page, 'Fake Mincho')).toContainText('使えません');
   await expect(localRow(page, 'Fake Mincho').locator('button')).toBeDisabled();
   await page.setInputFiles('#srcFiles', { name: 'fake.otf', mimeType: 'font/otf', buffer: fake });

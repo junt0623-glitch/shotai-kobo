@@ -863,7 +863,7 @@
     const missing = [];
     const add = (cp) => {
       const gi = f.tables.cmap.glyphIndexMap[cp];
-      const key = gi ? 'g' + gi : (cp === 0x2252 ? 's2252' : null);
+      const key = gi ? 'g' + gi : (cp === 0x2252 && f.tables.cmap.glyphIndexMap[0xff1d] ? 's2252' : null); // 「＝」が無ければ「≒」は合成できない
       if (!key) { missing.push(cp); return; }
       if (!gidToIdx.has(key)) { gidToIdx.set(key, glyphs.length + 1); glyphs.push({ key, cp, gid: gi || -1, kana: isKanaCp(cp) }); }
       cpToKey.set(cp, gidToIdx.get(key));

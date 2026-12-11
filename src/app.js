@@ -94,8 +94,52 @@
       const m = addFile(it.name, it.buf, it.info); if (m) msgs.push(m);
       if (save) await idbPut(it.name, it.buf).catch(() => msgs.push('この端末への保存はできませんでした（ブラウザの設定によります）'));
     }
+    assignSlots();
     afterSourcesChanged(); checkNames();
     return { msgs, n: ok.length };
+  }
+  // 太さの割り当て：標準に 400（W の標準の値）に一番近いファイル、細い段階には細いファイル、太い段階には太いファイルを、
+  // 太さの順を崩さずに割り当てる（できるだけ多くの段階を埋め、そのうえで太さの値の差の合計が小さいもの）
+  function assignSlots() {
+    for (const k in state.slot) state.slot[k] = null;
+    const fs = state.files.map((f, i) => ({ i, wc: f.wc })).filter(x => !state.files[x.i].fvar).sort((a, b) => a.wc - b.wc);
+    if (!fs.length) return;
+    const tR = wByKey('r').srcWc;
+    let r = fs[0]; for (const x of fs) if (Math.abs(x.wc - tR) < Math.abs(r.wc - tR)) r = x;
+    state.slot.r = r.i;
+    placeSlots(['xl', 'l'], fs.filter(x => x.wc < r.wc));
+    placeSlots(['b', 'h'], fs.filter(x => x.wc > r.wc));
+  }
+  function placeSlots(keys, cands) {
+    let best = null; const cur = [];
+    const rec = (ki, from, cnt, cost) => {
+      if (ki === keys.length) { if (!best || cnt > best.cnt || (cnt === best.cnt && cost < best.cost)) best = { cnt, cost, a: cur.slice() }; return; }
+      cur[ki] = -1; rec(ki + 1, from, cnt, cost);
+      for (let j = from; j < cands.length; j++) { cur[ki] = j; rec(ki + 1, j + 1, cnt + 1, cost + Math.abs(cands[j].wc - wByKey(keys[ki]).srcWc)); }
+    };
+    rec(0, 0, 0, 0);
+    keys.forEach((k, ki) => { if (best.a[ki] >= 0) state.slot[k] = cands[best.a[ki]].i; });
+  }
+  // 元書体の収録数（JIS第1・第2水準など）。「≒」は「＝」があれば合成できるので数に入れる
+  function srcCoverage(src) {
+    if (!src.cov) {
+      const m = src.font.tables.cmap.glyphIndexMap, set = new Set();
+      for (const k in m) if (m[k]) set.add(Number(k));
+      if (m[0xff1d]) set.add(0x2252);
+      src.cov = E.coverage(charset, set);
+    }
+    return src.cov;
+  }
+  function renderCoverage() {
+    const lk = loadedKeys();
+    if (!lk.length) { $('covInfo').innerHTML = ''; return; }
+    const k = lk.includes('r') ? 'r' : lk[0];
+    let c; try { c = srcCoverage(getSrc(k)); } catch (e) { $('covInfo').innerHTML = ''; return; }
+    const n = (a, b) => a.toLocaleString() + '／' + b.toLocaleString();
+    const lack = c.jisTotal - c.jis;
+    $('covInfo').innerHTML = (lack ? '<span class="warn">' : '<span class="ok">') + '収録（' + wByKey(k).ja + '）：JIS第1・第2水準 ' + n(c.jis, c.jisTotal) +
+      (lack ? '（足りない' + lack.toLocaleString() + '字）' : '（すべてそろっています）') + '、英数字・記号 ' + n(c.ascii, c.asciiTotal) + '、追加分 ' + n(c.extra, c.extraTotal) + '</span>' +
+      (lack ? '<br><span class="muted">足りない字は、書き出したフォントに入りません（例：' + esc(c.jisMissing.slice(0, 20).join('')) + (lack > 20 ? '…' : '') + '）。</span>' : '');
   }
   function loadMsgHtml(r, head) {
     return (r.n ? esc(head || (r.n + '件を読み込みました。')) : '<span class="ng">何も読み込んでいません。</span>') +
@@ -113,13 +157,6 @@
     const rec = { name, buf, wc: info.wc, fvar: info.fvar, src: null };
     let idx;
     if (ex >= 0) { state.files[ex] = rec; idx = ex; } else { state.files.push(rec); idx = state.files.length - 1; }
-    const w = W.find(x => x.srcWc === info.wc);
-    if (w) state.slot[w.key] = idx;
-    else {
-      let best = null, bd = 1e9;
-      for (const x of W) if (state.slot[x.key] === null && Math.abs(x.srcWc - info.wc) < bd) { bd = Math.abs(x.srcWc - info.wc); best = x; }
-      if (best) state.slot[best.key] = idx;
-    }
     return info.fvar ? name + '：可変フォントです。太さごとに分かれたファイルを使ってください' : null;
   }
   async function handleFiles(fileList) {
@@ -195,6 +232,49 @@
     $('srcMsg').innerHTML = loadMsgHtml(r, '「' + g.family + '」の ' + r.n + ' 件を読み込みました。');
   }
   $('localBtn').addEventListener('click', listLocal);
+
+  // ---------- Googleフォント（GitHub google/fonts から取り寄せる。インターネット接続が必要） ----------
+  const GF = window.SHOTAI_GFONTS || { families: [] };
+  let gfBusy = false;
+  function renderGF() {
+    $('gfChecked').textContent = GF.checked || '';
+    const q = $('gfFilter').value.trim().toLowerCase();
+    const tb = $('gfTable').querySelector('tbody'); tb.innerHTML = ''; let shown = 0;
+    GF.families.forEach((g, gi) => {
+      if (q && !g.n.toLowerCase().includes(q)) return;
+      shown++;
+      const full = g.j === charset.entries.length;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${esc(g.n)}</td><td>${g.f.map(x => x[1]).join('・')}</td><td class="num"><span class="${full ? 'ok' : 'warn'}">${g.j.toLocaleString()}／${charset.entries.length.toLocaleString()}</span></td><td><button class="btn sec" data-gf="${gi}">取り寄せて元書体にする</button></td>`;
+      tb.appendChild(tr);
+    });
+    $('gfCount').textContent = shown + '書体を表示しています（全' + GF.families.length + '書体）。';
+    tb.querySelectorAll('[data-gf]').forEach(b => b.addEventListener('click', () => useGF(GF.families[+b.dataset.gf])));
+  }
+  async function useGF(g) {
+    if (gfBusy) return; gfBusy = true;
+    document.querySelectorAll('[data-gf]').forEach(b => { b.disabled = true; });
+    const items = [];
+    try {
+      for (let i = 0; i < g.f.length; i++) {
+        const file = g.f[i][0];
+        $('gfMsg').textContent = '「' + g.n + '」を取り寄せています… ' + (i + 1) + '／' + g.f.length + '（' + file + '）';
+        let r;
+        try { r = await fetch(GF.base + g.d + '/' + encodeURIComponent(file)); if (!r.ok) throw new Error('HTTP ' + r.status); items.push({ name: file, buf: await r.arrayBuffer() }); }
+        catch (e) {
+          $('gfMsg').innerHTML = '<span class="ng">取り寄せられませんでした（' + esc(e.message) + '）。インターネットにつながっていないか、職場のネットワークの設定で止められている可能性があります。</span><br>' +
+            '代わりに、ブラウザで <span class="mono">' + esc(GF.page + g.d) + '</span> を開き、.ttf ファイルを1つずつ開いて右上の「Download raw file」（下向き矢印）でダウンロードし、上の「元書体ファイルを選ぶ」でまとめて選んでください。';
+          return;
+        }
+      }
+      const r = await loadItems(items, $('keepSrc').checked);
+      const html = loadMsgHtml(r, '「' + g.n + '」の ' + r.n + ' 件を取り寄せて読み込みました。');
+      $('gfMsg').innerHTML = html; $('srcMsg').innerHTML = html;
+    } finally {
+      gfBusy = false; document.querySelectorAll('[data-gf]').forEach(b => { b.disabled = false; });
+    }
+  }
+  $('gfFilter').addEventListener('input', renderGF);
   $('localJaOnly').addEventListener('change', renderLocal);
   $('localUsableOnly').addEventListener('change', renderLocal);
   $('localFilter').addEventListener('input', renderLocal);
@@ -205,13 +285,16 @@
       const tr = document.createElement('tr');
       const fi = state.slot[w.key];
       const opts = ['<option value="">（なし）</option>'].concat(state.files.map((f, i) => `<option value="${i}" ${i === fi ? 'selected' : ''}>${esc(f.name)}</option>`)).join('');
-      let hair = '—', st = '<span class="warn">未読み込み</span>';
+      let hair = '—', st = '<span class="warn">未読み込み</span>', cov = '—';
       if (fi !== null) {
         const f = state.files[fi];
-        try { const s = getSrc(w.key); hair = Math.round(s.hair); st = f.fvar ? '<span class="ng">可変フォントは使えません</span>' : '<span class="ok">使えます</span>'; }
+        try {
+          const s = getSrc(w.key); hair = Math.round(s.hair); st = f.fvar ? '<span class="ng">可変フォントは使えません</span>' : '<span class="ok">使えます</span>';
+          const c = srcCoverage(s); cov = (c.jis === c.jisTotal ? '' : '<span class="warn">') + c.jis.toLocaleString() + '／' + c.jisTotal.toLocaleString() + (c.jis === c.jisTotal ? '' : '</span>'); // 状態欄の「使えます」（.ok）と数が混ざらないよう、そろっているときは色を付けない
+        }
         catch (e) { st = '<span class="ng">読み込みに失敗：' + esc(e.message) + '</span>'; }
       }
-      tr.innerHTML = `<td><b>${w.ja}</b></td><td><select data-slot="${w.key}">${opts}</select></td><td class="num">${fi !== null ? state.files[fi].wc : '—'}</td><td class="num">${hair}</td><td>${st}</td>`;
+      tr.innerHTML = `<td><b>${w.ja}</b></td><td><select data-slot="${w.key}">${opts}</select></td><td class="num">${fi !== null ? state.files[fi].wc : '—'}</td><td class="num">${hair}</td><td>${st}</td><td class="num">${cov}</td>`;
       tb.appendChild(tr);
     }
     tb.querySelectorAll('select').forEach(s => s.addEventListener('change', () => { state.slot[s.dataset.slot] = s.value === '' ? null : Number(s.value); afterSourcesChanged(); }));
@@ -223,7 +306,7 @@
     }
   }
   function afterSourcesChanged() {
-    renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); schedulePreview();
+    renderSlots(); renderCoverage(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); schedulePreview();
   }
   function fillWeightSelects() {
     const lk = loadedKeys();
@@ -663,7 +746,7 @@
   });
 
   // ---------- 起動 ----------
-  buildParamsUI(); initLocal(); setBase(state.base); renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); checkNames(); renderCases();
+  buildParamsUI(); initLocal(); renderGF(); setBase(state.base); renderSlots(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); checkNames(); renderCases();
   idbAll().then(async list => {
     if (!list.length) return;
     const r = await loadItems(list.map(it => ({ name: it.name, buf: it.buf })), false);

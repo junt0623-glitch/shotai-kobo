@@ -332,3 +332,72 @@ test('bt17 .ttc（複数の書体をまとめたファイル）から1つずつ�
   await expect(page.locator('#slotTable .ok')).toHaveCount(2, { timeout: 120000 });
   expect(await page.locator('#slotTable tbody tr td:nth-child(3)').allInnerTexts()).toEqual(['—', '—', '400', '700', '—']);
 });
+
+// ---------- Googleフォント（取り寄せ先 raw.githubusercontent.com を tests/fonts/gf/ のファイルに置き換える） ----------
+const GF_DIR = path.join(FONT_DIR, 'gf');
+async function fakeGoogleFonts(page) {
+  await page.route('https://raw.githubusercontent.com/google/fonts/**', route => {
+    const f = path.join(GF_DIR, decodeURIComponent(route.request().url().split('/').pop()));
+    if (fs.existsSync(f)) route.fulfill({ status: 200, body: fs.readFileSync(f), headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/octet-stream' } });
+    else route.abort('internetdisconnected');
+  });
+}
+function gfRow(page, name) { return page.locator('#gfTable tbody tr').filter({ has: page.locator('td:first-child', { hasText: new RegExp('^' + name + '$') }) }); }
+// 太さの値（OS/2 usWeightClass）を書き換える
+function setWeight(buf, wc) {
+  const b = Buffer.from(buf); const n = b.readUInt16BE(4);
+  for (let i = 0; i < n; i++) { const o = 12 + i * 16; if (b.toString('latin1', o, o + 4) === 'OS/2') b.writeUInt16BE(wc, b.readUInt32BE(o + 8) + 4); }
+  return b;
+}
+
+test('bt18 Googleフォントの一覧に54書体が出て、Klee One を取り寄せると標準・太に割り当てられ書き出せる', async ({ page }) => {
+  test.setTimeout(600000);
+  await fakeGoogleFonts(page);
+  await page.goto(PAGE);
+  await expect(page.locator('#gfTable tbody tr')).toHaveCount(54);
+  await expect(gfRow(page, 'Klee One')).toContainText('6,878／6,879');
+  await gfRow(page, 'Klee One').locator('button').click();
+  await expect(page.locator('#gfMsg')).toContainText('「Klee One」の 2 件を取り寄せて読み込みました', { timeout: 120000 });
+  expect(await page.locator('#slotTable tbody tr td:nth-child(3)').allInnerTexts()).toEqual(['—', '—', '400', '600', '—']);
+  await expect(page.locator('#baseInfo')).toContainText('その他（Klee One');
+  await page.click('nav button[data-tab=cmp]');
+  await page.setInputFiles('#loadCases', CASES);
+  await page.click('[data-ap="0"]');
+  await page.click('nav button[data-tab=out]');
+  await page.click('#buildBtn');
+  await expect(page.locator('#progMsg')).toHaveText(/^完了/, { timeout: 580000 });
+  const rows = page.locator('#resTable tbody tr');
+  await expect(rows).toHaveCount(2);
+  for (let i = 0; i < 2; i++) { const t = await rows.nth(i).innerText(); expect(t).toContain('6,878／6,879'); expect(t).toContain('OK'); }
+});
+
+test('bt19 太さの割り当てで太さの順が崩れない', async ({ page }) => {
+  const base = fs.readFileSync(FONTS_GOTHIC[2]);
+  const famA = patch(base, [['Noto Sans JP', 'Kiri Kaku JP']]);
+  await page.goto(PAGE);
+  await page.setInputFiles('#srcFiles', [400, 500, 600, 700, 800].map(w => ({ name: 'A-' + w + '.otf', mimeType: 'font/otf', buffer: setWeight(famA, w) })));
+  await expect(page.locator('#slotTable tbody tr td:nth-child(3)')).toHaveText(['—', '—', '400', '700', '800'], { timeout: 120000 });
+  const famB = patch(base, [['Noto Sans JP', 'Nara Kaku JP']]);
+  await page.setInputFiles('#srcFiles', [100, 300, 400, 500, 700, 800, 900].map(w => ({ name: 'B-' + w + '.otf', mimeType: 'font/otf', buffer: setWeight(famB, w) })));
+  await expect(page.locator('#slotTable tbody tr td:nth-child(3)')).toHaveText(['100', '300', '400', '700', '900'], { timeout: 120000 });
+});
+
+test('bt20 足りない字の数が出て書き出せる。取り寄せに失敗すると案内が出る', async ({ page }) => {
+  test.setTimeout(600000);
+  await fakeGoogleFonts(page);
+  await page.goto(PAGE);
+  await page.setInputFiles('#srcFiles', path.join(GF_DIR, 'SawarabiMincho-Regular.ttf'));
+  await expect(page.locator('#covInfo')).toContainText('3,649／6,879（足りない3,230字）', { timeout: 120000 });
+  await page.click('nav button[data-tab=cmp]');
+  await page.setInputFiles('#loadCases', CASES);
+  await page.click('[data-ap="0"]');
+  await page.click('nav button[data-tab=out]');
+  await page.click('#buildBtn');
+  await expect(page.locator('#progMsg')).toHaveText(/^完了/, { timeout: 580000 });
+  await expect(page.locator('#resTable tbody tr').first()).toContainText('3,649／6,879');
+  // 手元にない書体（BIZ UDPMincho）は取り寄せに失敗する
+  await page.click('nav button[data-tab=src]');
+  await gfRow(page, 'BIZ UDPMincho').locator('button').click();
+  await expect(page.locator('#gfMsg')).toContainText('取り寄せられませんでした', { timeout: 60000 });
+  await expect(page.locator('#gfMsg')).toContainText('https://github.com/google/fonts/tree/main/ofl/bizudpmincho');
+});

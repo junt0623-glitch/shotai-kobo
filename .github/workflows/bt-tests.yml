@@ -10,7 +10,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: 元書体（Noto Serif JP・Noto Sans JP）をダウンロード
+      - name: 元書体（Noto Serif JP・Noto Sans JP・Googleフォント3ファイル）をダウンロード
         run: |
           mkdir -p tests/fonts
           for w in ExtraLight Light Regular Bold Black; do
@@ -18,6 +18,10 @@ jobs:
           done
           for w in Thin Light Regular Bold Black; do
             curl -sSfL -o tests/fonts/NotoSansJP-$w.otf https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/SubsetOTF/JP/NotoSansJP-$w.otf
+          done
+          mkdir -p tests/fonts/gf
+          for f in kleeone/KleeOne-Regular kleeone/KleeOne-SemiBold sawarabimincho/SawarabiMincho-Regular; do
+            curl -sSfL -o tests/fonts/gf/$(basename $f).ttf https://raw.githubusercontent.com/google/fonts/main/ofl/$f.ttf
           done
       - run: npm install
       - run: npx playwright install --with-deps chromium webkit

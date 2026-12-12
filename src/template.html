@@ -41,6 +41,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .param .note{font-size:12px;color:var(--sub)}
 input[type=text],textarea{font-size:15px;padding:6px;border:1px solid var(--line);border-radius:6px;width:100%;font-family:inherit}
 textarea{min-height:76px}
+.cursrc{padding:6px 12px;margin-bottom:10px;font-size:14px;border-left:4px solid #3d5a80;background:#eef2f7;border-radius:4px}
+.cursrc .muted{margin-left:1em}
 .banner{padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:14px}
 .banner.ok{background:#e7f4ec;color:var(--ok);border:1px solid #b5dcc4}
 .banner.warn{background:#fbefe4;color:var(--warn);border:1px solid #ecc9a9}
@@ -80,6 +82,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 </nav>
 </header>
 <main>
+<div id="curSrc" class="cursrc" aria-live="polite"></div>
 <div id="statusBanner" class="banner info hidden"></div>
 
 <!-- ① 元書体 -->

@@ -63,7 +63,7 @@
     state.base = b; state.family = fam; W = nb.weights;
     $('baseInfo').textContent = '元書体の種類：' + (b === 'other' ? 'その他（' + fam + '、SIL Open Font License）' : nb.ja + '（' + nb.srcName + '）');
     $('nameHint').textContent = '標準は「' + nb.defJa + '」、ほかは「' + nb.defJa + ' 極細」「' + nb.defJa + ' 細」「' + nb.defJa + ' 太」「' + nb.defJa + ' 極太」のように、別々の書体として一覧に出ます（元書体にない段階は作りません）。';
-    checkNames();
+    checkNames(); renderCurSrc();
   }
   // 元書体を読み込む共通の処理。items: [{name, buf, err?}]。ライセンスを確かめ、1つの書体にそろっているかを見る
   async function loadItems(items, save) {
@@ -321,8 +321,15 @@
       $('licenseInfo').innerHTML = `書体名：${esc(s.family)}<br>著作権表記：${esc(s.copyright)}<br>ライセンス：${esc(s.license)} ${esc(s.licenseURL)}`;
     }
   }
+  // どのタブでも見える「いまの元書体」の表示
+  function renderCurSrc() {
+    const lk = loadedKeys(), el = $('curSrc');
+    if (!lk.length) { el.innerHTML = '元書体：<b>まだ選んでいません</b>（① 元書体で選んでください）'; return; }
+    const name = state.base === 'other' ? state.family + '（その他）' : E.BASES[state.base].ja + '（' + E.BASES[state.base].srcName + '）';
+    el.innerHTML = '元書体：<b>' + esc(name) + '</b><span class="muted">段階：' + lk.map(k => wByKey(k).ja).join('・') + '</span>';
+  }
   function afterSourcesChanged() {
-    renderSlots(); renderCoverage(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); schedulePreview();
+    renderCurSrc(); renderSlots(); renderCoverage(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); schedulePreview();
   }
   function fillWeightSelects() {
     const lk = loadedKeys();

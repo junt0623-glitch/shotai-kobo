@@ -485,3 +485,32 @@ test('bt26 書き出したあとに調整を変えて承認し直すと、2つ�
   expect(second[0]).not.toBe(first[0]);
   await expect(page.locator('#outApproval')).toContainText('角の丸み 15');
 });
+
+// ---------- いまの元書体の表示（どのタブでも見える） ----------
+test('bt27 元書体の表示が、読み込み前は「まだ選んでいません」、読み込み後は書体名と段階になり、②③④のどのタブでも見える', async ({ page }) => {
+  await page.goto(PAGE);
+  for (const t of ['adj', 'cmp', 'out']) {
+    await page.click('nav button[data-tab=' + t + ']');
+    await expect(page.locator('#curSrc')).toBeVisible();
+    await expect(page.locator('#curSrc')).toContainText('まだ選んでいません');
+  }
+  await page.click('nav button[data-tab=src]');
+  await page.setInputFiles('#srcFiles', FONTS);
+  await expect(page.locator('#slotTable .ok')).toHaveCount(5, { timeout: 120000 });
+  for (const t of ['adj', 'cmp', 'out']) {
+    await page.click('nav button[data-tab=' + t + ']');
+    await expect(page.locator('#curSrc')).toBeVisible();
+    await expect(page.locator('#curSrc')).toContainText('明朝（源ノ明朝／Noto Serif JP）');
+    await expect(page.locator('#curSrc')).toContainText('段階：極細・細・標準・太・極太');
+  }
+});
+
+test('bt28 インターネットの一覧から Klee One を取り寄せると、元書体の表示が「Klee One（その他）」と「標準・太」に変わる', async ({ page }) => {
+  await fakeGoogleFonts(page);
+  await page.goto(PAGE);
+  await gfRow(page, 'Klee One').locator('button').click();
+  await expect(page.locator('#gfMsg')).toContainText('「Klee One」の 2 件を取り寄せて読み込みました', { timeout: 120000 });
+  await page.click('nav button[data-tab=out]');
+  await expect(page.locator('#curSrc')).toContainText('Klee One（その他）');
+  await expect(page.locator('#curSrc')).toContainText('段階：標準・太');
+});

@@ -41,6 +41,8 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 .param .note{font-size:12px;color:var(--sub)}
 input[type=text],textarea{font-size:15px;padding:6px;border:1px solid var(--line);border-radius:6px;width:100%;font-family:inherit}
 textarea{min-height:76px}
+.cursrc{padding:6px 12px;margin-bottom:10px;font-size:14px;border-left:4px solid #3d5a80;background:#eef2f7;border-radius:4px}
+.cursrc .muted{margin-left:1em}
 .banner{padding:10px 12px;border-radius:8px;margin-bottom:12px;font-size:14px}
 .banner.ok{background:#e7f4ec;color:var(--ok);border:1px solid #b5dcc4}
 .banner.warn{background:#fbefe4;color:var(--warn);border:1px solid #ecc9a9}
@@ -80,6 +82,7 @@ figure.ref figcaption{font-size:13px;color:var(--sub);margin-top:4px}
 </nav>
 </header>
 <main>
+<div id="curSrc" class="cursrc" aria-live="polite"></div>
 <div id="statusBanner" class="banner info hidden"></div>
 
 <!-- ① 元書体 -->
@@ -9273,7 +9276,7 @@ window.SHOTAI_GFONTS = {
     state.base = b; state.family = fam; W = nb.weights;
     $('baseInfo').textContent = '元書体の種類：' + (b === 'other' ? 'その他（' + fam + '、SIL Open Font License）' : nb.ja + '（' + nb.srcName + '）');
     $('nameHint').textContent = '標準は「' + nb.defJa + '」、ほかは「' + nb.defJa + ' 極細」「' + nb.defJa + ' 細」「' + nb.defJa + ' 太」「' + nb.defJa + ' 極太」のように、別々の書体として一覧に出ます（元書体にない段階は作りません）。';
-    checkNames();
+    checkNames(); renderCurSrc();
   }
   // 元書体を読み込む共通の処理。items: [{name, buf, err?}]。ライセンスを確かめ、1つの書体にそろっているかを見る
   async function loadItems(items, save) {
@@ -9531,8 +9534,15 @@ window.SHOTAI_GFONTS = {
       $('licenseInfo').innerHTML = `書体名：${esc(s.family)}<br>著作権表記：${esc(s.copyright)}<br>ライセンス：${esc(s.license)} ${esc(s.licenseURL)}`;
     }
   }
+  // どのタブでも見える「いまの元書体」の表示
+  function renderCurSrc() {
+    const lk = loadedKeys(), el = $('curSrc');
+    if (!lk.length) { el.innerHTML = '元書体：<b>まだ選んでいません</b>（① 元書体で選んでください）'; return; }
+    const name = state.base === 'other' ? state.family + '（その他）' : E.BASES[state.base].ja + '（' + E.BASES[state.base].srcName + '）';
+    el.innerHTML = '元書体：<b>' + esc(name) + '</b><span class="muted">段階：' + lk.map(k => wByKey(k).ja).join('・') + '</span>';
+  }
   function afterSourcesChanged() {
-    renderSlots(); renderCoverage(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); schedulePreview();
+    renderCurSrc(); renderSlots(); renderCoverage(); fillWeightSelects(); renderOutWeights(); updateApprovalUI(); schedulePreview();
   }
   function fillWeightSelects() {
     const lk = loadedKeys();

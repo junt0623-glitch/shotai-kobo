@@ -9609,9 +9609,10 @@ window.SHOTAI_GFONTS = {
   function currentDesign() { return { name: $('dName').value.trim() || '案', note: $('dNote').value.trim(), params: E.normParams(state.params) }; }
   function approve(d, from) {
     state.approved = { name: d.name, note: d.note || '', params: E.normParams(d.params), key: E.paramsKey(d.params), at: new Date().toISOString() };
-    setEditor(state.approved);
+    pvToken.dead = true; cmpToken.dead = true; // 描きかけの見本を止める
     banner('「' + d.name + '」を承認しました' + (from ? '（' + from + '）' : '') + '。④書き出し で作成できます。', 'ok');
-    updateApprovalUI(); renderCases(); schedulePreview();
+    updateApprovalUI();
+    setTimeout(() => { setEditor(state.approved); renderCases(); schedulePreview(); }, 0); // 帯を先に表示してから見本を描き直す
   }
   $('approveCurrent').addEventListener('click', () => approve(currentDesign(), '調整画面'));
   $('dName').addEventListener('change', () => { if (state.approved) { state.approved.name = $('dName').value.trim() || '案'; updateApprovalUI(); } });
@@ -9710,7 +9711,7 @@ window.SHOTAI_GFONTS = {
           const g = E.glyphForChar(src, cp, params);
           if (!g) absent.add(ch);
           row.push({ ch, g });
-          if (++cnt % 12 === 0) { await tick(); if (token.dead) return; }
+          await tick(); if (token.dead || state.building) return; // 1字ごとに手を離す（押したボタンにすぐ反応させるため）
         }
         glyphs.push(row);
       }
@@ -9773,7 +9774,7 @@ window.SHOTAI_GFONTS = {
   let pvTimer = null, pvToken = { dead: true };
   function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 180); }
   async function renderPreview() {
-    if (!$('tab-adj').classList.contains('on')) return;
+    if (!$('tab-adj').classList.contains('on') || state.building) return;
     pvToken.dead = true; const token = { dead: false }; pvToken = token;
     const lk = loadedKeys();
     if (!lk.length) { $('pvNote').textContent = '① 元書体を読み込むと見本が表示されます。'; return; }
@@ -9789,7 +9790,7 @@ window.SHOTAI_GFONTS = {
     const vals = [];
     for (const w of W) {
       if (state.slot[w.key] === null) continue;
-      await tick(); if (token.dead) return;
+      await tick(); if (token.dead || state.building) return;
       const v = E.averageStrokeWidth(getSrc(w.key), state.params);
       const m = E.measureStrokes(getSrc(w.key), state.params);
       vals.push(v);
@@ -9882,10 +9883,18 @@ window.SHOTAI_GFONTS = {
 
   $('cancelBtn').addEventListener('click', () => { state.cancel = true; });
   $('buildBtn').addEventListener('click', async () => {
-    const names = checkNames(); if (!names || !state.approved) return;
+    if (state.building) return;
+    if (!state.approved) { banner('承認された案がありません。②調整 または ③案の比較 で承認してから「フォントを作る」を押してください。', 'warn'); return; }
+    const names = checkNames();
+    if (!names) { banner('名前に問題があるため作れません：' + $('nameMsg').textContent, 'warn'); return; }
     const keys = Array.from(document.querySelectorAll('[data-ow]')).filter(c => c.checked && !c.disabled).map(c => c.dataset.ow);
     if (!keys.length) { banner('作る太さを選んでください。', 'warn'); return; }
     state.building = true; state.cancel = false; state.results = {};
+    pvToken.dead = true; cmpToken.dead = true; // 見本の描画を止める
+    banner('「' + state.approved.name + '」でフォントを作り始めました（' + keys.length + '段階）。にじみ・かすれ・装飾を使うと、1段階に数分かかることがあります。', 'info');
+    const tStart = Date.now();
+    const elapsed = () => { const t = Math.round((Date.now() - tStart) / 1000); return '経過 ' + (t >= 60 ? Math.floor(t / 60) + '分' : '') + (t % 60) + '秒'; };
+    $('progBar').style.width = '0%'; $('progMsg').textContent = '準備しています…';
     $('buildBtn').disabled = true; $('cancelBtn').disabled = false; $('zipBtn').disabled = true;
     $('resTable').querySelector('tbody').innerHTML = ''; $('liveTest').innerHTML = ''; $('resVerdict').innerHTML = '';
     const ap = state.approved;
@@ -9895,7 +9904,7 @@ window.SHOTAI_GFONTS = {
         const src = getSrc(w.key);
         const t0 = Date.now();
         const r = await E.buildFont(src, ap.params, charset, Object.assign({}, names, { weight: w, designName: ap.name }),
-          (f) => { $('progBar').style.width = ((i + f) / keys.length * 100).toFixed(1) + '%'; $('progMsg').textContent = w.ja + ' を作っています… ' + Math.round(f * 100) + '%（' + (i + 1) + '／' + keys.length + '）'; },
+          (f) => { $('progBar').style.width = ((i + f) / keys.length * 100).toFixed(1) + '%'; $('progMsg').textContent = w.ja + ' を作っています… ' + Math.round(f * 100) + '%（' + (i + 1) + '／' + keys.length + '、' + elapsed() + '）'; },
           () => state.cancel);
         // 書き出したファイルを読み直して数える
         const cov = E.coverage(charset, E.readCmapCodepoints(r.ttf));
@@ -9906,13 +9915,15 @@ window.SHOTAI_GFONTS = {
         addResultRow(res);
         await liveTest(res);
       }
-      $('progMsg').textContent = '完了しました（' + keys.length + '段階）。';
+      $('progMsg').textContent = '完了しました（' + keys.length + '段階、' + elapsed() + '）。';
+      banner('「' + ap.name + '」のフォントができました（' + keys.length + '段階）。下の表で確かめて、ダウンロードしてください。', 'ok');
       $('zipBtn').disabled = false;
       renderVerdict();
     } catch (e) {
       $('progMsg').textContent = '止まりました：' + e.message;
+      banner('フォントを作れませんでした：' + e.message, 'warn');
     } finally {
-      state.building = false; $('cancelBtn').disabled = true; updateApprovalUI();
+      state.building = false; $('cancelBtn').disabled = true; updateApprovalUI(); schedulePreview();
     }
   });
   function addResultRow(res) {

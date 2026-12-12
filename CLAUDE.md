@@ -27,7 +27,7 @@
 - `src/gfonts.js` … インターネットのフォントの一覧（52書体：Googleフォント45・原ノ味2・Source Han 3・Noto 2。書体名・配布元・取り寄せ先・ファイルと太さ・収録数・「愛」の見本画像）。Googleフォントは google/fonts の METADATA.pb、ほかは配布元のファイルで確かめた。収録数は標準に近いファイルを書き出して数え、見本は同じファイルで「愛」を描いた96×96のPNG（2026-12-11）。
 - `src/build.py` … 組み立て。`npm install` のあと `python3 src/build.py` で `index.html` を作り直す。
 - `src/OFL.txt`・`src/boost.txt` … 同梱するライセンス文（元書体のOFL、ClipperのBoostライセンス）。
-- `tests/bt-shotai.spec.js` … btテスト（23件。bt01〜09は明朝、bt10〜12はゴシック、bt13〜17はPCのフォント〈Chromeの一覧機能をテスト用の見本に置き換えて確認〉、bt18〜20はインターネットのフォント・太さの割り当て・足りない字、bt21〜23は見本の画像とNoto 7太さの取り寄せ〈取り寄せ先を手元のファイルに置き換えて確認〉）。`tests/get-fonts.sh` で元書体（明朝7・ゴシック5・Googleフォント3）を `tests/fonts/` に取得してから実行。
+- `tests/bt-shotai.spec.js` … btテスト（26件。bt01〜09は明朝、bt10〜12はゴシック、bt13〜17はPCのフォント〈Chromeの一覧機能をテスト用の見本に置き換えて確認〉、bt18〜20はインターネットのフォント・太さの割り当て・足りない字、bt21〜23は見本の画像とNoto 7太さの取り寄せ〈取り寄せ先を手元のファイルに置き換えて確認〉、bt24〜26は押したボタンの反応〈重い調整の見本を描いている最中の承認、名前の問題の知らせ、承認し直しての2つ目の書き出し〉）。`tests/get-fonts.sh` で元書体（明朝7・ゴシック5・Googleフォント3）を `tests/fonts/` に取得してから実行。
 - `measure/` … 参考画像・参考フォントから調整値を割り出す道具（Claude用。ツールには入れない）。`measure/README.md` を参照。
 - `.github/workflows/bt-tests.yml` … 手動実行（workflow_dispatch）のテスト。
 

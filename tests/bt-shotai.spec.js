@@ -429,3 +429,59 @@ test('bt23 PCのフォントの一覧の各行に「愛」の見本が描かれ�
   const widths = await page.locator('#localTable tbody tr img.thumb').evaluateAll(a => a.map(i => i.complete ? i.naturalWidth : 0));
   expect(widths).toEqual([96, 96]);
 });
+
+// ---------- 押したボタンの反応（重い調整の見本を描いている最中でも、すぐ知らせが出る） ----------
+async function setParam(page, key, v) {
+  if (key === 'deco') await page.selectOption('#p_deco', v);
+  else { await page.fill('#n_' + key, String(v)); await page.dispatchEvent('#n_' + key, 'change'); }
+}
+
+test('bt24 重い調整の見本を描いている最中に承認を押しても、0.5秒以内に「承認しました」と出る', async ({ page }) => {
+  await loadSources(page);
+  await page.click('nav button[data-tab=adj]');
+  for (const [k, v] of [['round', 20], ['bleed', 3], ['kasure', 0.5], ['deco', 'inline']]) await setParam(page, k, v);
+  await page.waitForTimeout(600); // 見本の描画が始まっている状態にする
+  const t0 = Date.now();
+  await page.click('#approveCurrent');
+  await expect(page.locator('#statusBanner')).toContainText('承認しました', { timeout: 10000 });
+  const dt = Date.now() - t0;
+  console.log('bt24 承認を押してから知らせが出るまで ' + dt + 'ms');
+  expect(dt).toBeLessThan(500);
+});
+
+test('bt25 名前を空にして「フォントを作る」を押すと、上の帯に理由が出る', async ({ page }) => {
+  await page.goto(PAGE);
+  await page.setInputFiles('#srcFiles', FONTS[2]);
+  await expect(page.locator('#slotTable .ok')).toHaveCount(1, { timeout: 120000 });
+  await page.click('nav button[data-tab=adj]');
+  await page.click('#approveCurrent');
+  await page.click('nav button[data-tab=out]');
+  await page.fill('#nameJa', '');
+  await page.click('#buildBtn');
+  await expect(page.locator('#statusBanner')).toContainText('名前に問題があるため作れません');
+  await expect(page.locator('#statusBanner')).toContainText('日本語の名前を入れてください');
+});
+
+test('bt26 書き出したあとに調整を変えて承認し直すと、2つ目が書き出され結果が入れ替わる', async ({ page }) => {
+  test.setTimeout(600000);
+  await page.goto(PAGE);
+  await page.setInputFiles('#srcFiles', FONTS[2]);
+  await expect(page.locator('#slotTable .ok')).toHaveCount(1, { timeout: 120000 });
+  const buildOnce = async () => {
+    await page.click('nav button[data-tab=adj]');
+    await page.click('#approveCurrent');
+    await page.click('nav button[data-tab=out]');
+    await page.click('#buildBtn');
+    await expect(page.locator('#progMsg')).toHaveText(/^完了/, { timeout: 280000 });
+    await expect(page.locator('#statusBanner')).toContainText('フォントができました');
+    return page.evaluate(() => Object.values(window.__kobo.state.results).map(r => r.r.ttf.length));
+  };
+  const first = await buildOnce();
+  await page.click('nav button[data-tab=adj]');
+  await setParam(page, 'round', 15);
+  await expect(page.locator('#approveBanner')).toContainText('まだ承認された案はありません');
+  const second = await buildOnce();
+  expect(first.length).toBe(1); expect(second.length).toBe(1);
+  expect(second[0]).not.toBe(first[0]);
+  await expect(page.locator('#outApproval')).toContainText('角の丸み 15');
+});
